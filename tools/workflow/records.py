@@ -3,7 +3,72 @@ import argparse
 import json
 import pathlib
 import re
+from dataclasses import dataclass, replace
+
 from core import Conflict, Invalid, MODIFIERS, PHASES, TERMINAL_LABELS
+
+
+@dataclass(frozen=True)
+class Assignment:
+    """One trusted launch snapshot. The host verifies identity and currency."""
+    session: str
+    role: str
+    repository: str
+    issue: int
+    branch: str
+    worktree: str
+    revision: str
+    grants: frozenset[str]
+
+
+_WORK = frozenset({'edit', 'test', 'evidence'})
+_ACTIONS = {
+    'coordinator': {'dispatch', 'transfer', 'phase', 'integrate'},
+    'lead': _WORK | {'delegate', 'escalate'},
+    'worker': _WORK,
+    'reviewer': {'review'},
+    'escalation-reviewer': {'challenge'},
+    'standalone': _WORK | {'phase', 'escalate'},
+}
+
+
+def permits(assignment, action, *, session, repository, issue, branch, worktree, revision):
+    """Check one operation against a current assignment, never a message grant."""
+    return (isinstance(assignment, Assignment)
+            and isinstance(assignment.role, str) and isinstance(action, str)
+            and isinstance(assignment.grants, frozenset)
+            and action in _ACTIONS.get(assignment.role, ()) and action in assignment.grants
+            and all(isinstance(s, str) and s.strip() for s in
+                    (session, repository, branch, worktree, revision))
+            and type(issue) is int and type(assignment.issue) is int and issue > 0
+            and re.fullmatch(r'[\w.-]+/[\w.-]+', repository) is not None
+            and re.fullmatch(r'[0-9a-f]{40}', revision) is not None
+            and (session, repository, issue, branch, worktree, revision) ==
+            (assignment.session, assignment.repository, assignment.issue,
+             assignment.branch, assignment.worktree, assignment.revision))
+
+
+def delegate(lead, *, session, grants):
+    """Narrow a verified lead assignment for a distinct host-bound worker."""
+    if (not isinstance(lead, Assignment) or lead.role != 'lead'
+            or not isinstance(lead.grants, frozenset) or 'delegate' not in lead.grants
+            or not isinstance(session, str) or not session.strip() or session == lead.session
+            or not isinstance(grants, frozenset)):
+        raise Invalid('Delegation requires a current lead, distinct worker and explicit grants')
+    return replace(lead, session=session, role='worker', grants=_WORK & lead.grants & grants)
+
+
+def review_route(*, consequential, unresolved, attempted, requested, effective):
+    """After authorization, compare project and host (model, effort) pairs."""
+    if consequential is False or unresolved is False:
+        return 'ordinary'
+    if consequential is not True or unresolved is not True or attempted is not False:
+        return 'refer'
+    if (not isinstance(requested, tuple) or len(requested) != 2
+            or not all(isinstance(value, str) and value.strip() for value in requested)
+            or requested != effective):
+        return 'unavailable'
+    return 'request'
 
 
 def source_match(items, source_id):

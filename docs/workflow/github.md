@@ -1,5 +1,9 @@
 # GitHub delivery records
 
+In [coordinated delivery](contract.md#coordinated-delivery), only the coordinator
+performs agent-initiated shared phase edits and recovery. Workers submit evidence.
+Native completion label automation keeps its existing scope.
+
 Issues own scope/dependencies/shared status. An open workflow Issue has exactly one
 phase: wf:backlog, wf:ready, wf:in-progress or wf:review. wf:blocked adds a reason,
 missing input and next action to the current phase; wf:deferred requires backlog.

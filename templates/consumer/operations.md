@@ -460,3 +460,23 @@ unrelated labels. Concurrent state changes are retried up to three times; contin
 changes fail visibly and require another run. This is not an atomic remote transaction.
 Existing closed Issues are not swept automatically. Install first, then dispatch
 individual reconciliation or perform native recovery; no close/reopen cycle is needed.
+
+## Coordination and recovery
+
+Use the same pinned setup preview and apply for an upgrade. Preserve project
+policy outside managed blocks, review changed skills and guidance against
+provenance, and verify the staged update with the installed checker. Bootstrap
+restores the recorded pin. It cannot select a new one.
+
+If two sessions claim the same assignment or the coordinator restarts, pause
+affected writes. Compare live sessions, Issue ownership, PR head and local
+branches, worktrees and dirty files against trusted launch grants. Have the
+coordinator confirm the active writer before resuming. Preserve uncommitted
+work and do not infer transfer from silence. If the coordinator cannot be
+identified, ask the decision owner. Continue unrelated authorized work.
+
+If a requested review profile cannot be verified, report it unavailable and
+record the impact on the PR. Send unresolved shared decisions to the coordinator
+and requests for more authority or spend to the user. Never substitute a profile,
+treat a technical result as approval or retry recursively. See the
+[authority matrix](contract.md#coordinated-delivery).

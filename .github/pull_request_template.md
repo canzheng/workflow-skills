@@ -6,6 +6,8 @@ Use `Refs #N` for partial/child work or pending post-merge obligations. Confirm 
 required acceptance, verification/docs and review before merging; a clean review
 alone does not establish delivery.
 
+For coordinated delivery, record the accountable lead and assigned scope.
+
 ## Changes
 
 Problem, resulting behavior, scope/exclusions and material design deviations.
@@ -18,6 +20,12 @@ When author local review is selected, record covered head/base SHAs, effort and
 substantive findings/disposition, or "none available" with the agent used.
 This self-check does not replace independent PR review.
 
+For coordinated delivery, record the assigned work and its verification, with
+independent reviewer identity and covered revision when required.
+If an optional independent reasoning review was requested, record the question,
+full revision, evidence, reviewer identity, effective profile or unavailability,
+reviewer findings, disposition and residual uncertainty.
+
 ## Documentation
 
 Updated paths and purpose, or a reasoned no-impact statement. Reassess final diff.
@@ -25,3 +33,4 @@ Updated paths and purpose, or a reasoned no-impact statement. Reassess final dif
 ## Remaining
 
 Integration, required review, archive or publication obligations and next action.
+For coordinated delivery, record pending coordinator decisions and user approvals.

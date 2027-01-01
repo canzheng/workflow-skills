@@ -28,3 +28,14 @@ Full-delivery PRs use `Closes #N`; partial work or post-merge obligations use `R
 Bundle 2.1 includes Issue completion label reconciliation. See
 [activation and recovery](operations.md#issue-completion-and-reopening), including
 agent merges and explicit reconciliation when Actions events do not fire.
+
+## Optional coordinated delivery
+
+Use the [authority matrix](contract.md#coordinated-delivery) for multiple
+sessions. For example, the user names one coordinator, who assigns Issue 12 to
+a lead on its own branch and worktree. A test worker sharing the same login
+gets only the test task. It reports a failing interface example directly to
+the lead. The coordinator resolves effects on Issue 18 before changing shared
+phases. Neither a passing test nor a request from a peer assigns Issue 18.
+See [launch and review policy](development.md#launch-and-review-policy) and
+[recovery](operations.md#coordination-and-recovery).

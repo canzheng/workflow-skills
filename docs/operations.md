@@ -460,3 +460,11 @@ unrelated labels. Concurrent state changes are retried up to three times; contin
 changes fail visibly and require another run. This is not an atomic remote transaction.
 Existing closed Issues are not swept automatically. Install first, then dispatch
 individual reconciliation or perform native recovery; no close/reopen cycle is needed.
+
+## Coordinated delivery
+
+The same exact-pin setup updates the three skills, contract, runtime and PR
+template. No new configuration or storage migration is needed for coordination.
+Keep profile choices in project instructions outside managed blocks. See the
+[consumer recovery procedure](../templates/consumer/operations.md#coordination-and-recovery)
+for ambiguous ownership, restart and unavailable review capabilities.
