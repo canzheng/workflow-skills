@@ -137,7 +137,9 @@ The [delivery contract](workflow/contract.md#coordinated-delivery) separates
 trusted launch authority from work requests. The host owns sessions, capability
 selection and enforcement. The bundled records.py module checks an in-memory
 assignment against a live target, narrows child grants and compares project
-review profiles with host capabilities. These pure checks cannot authenticate
+review profiles with host capabilities. Its execution preflight compares the
+authorized binding to independent runtime observations and fresh probe results.
+The host supplies prior delivery evidence and enforces deadlines and boundaries. These pure checks cannot authenticate
 a caller, enforce exclusive access or write remote state. See the
 [adapter inputs](../templates/consumer/development.md#launch-and-review-policy).
 

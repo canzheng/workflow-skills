@@ -152,6 +152,50 @@ On restart recover assignments from live sessions, claims, Git and GitHub.
 Reconcile unknown effects before retry. Pause affected work if the host cannot
 reconstruct ownership, grants or the status of an outstanding write.
 
+### Execution preflight
+
+Before starting a coordinated session, the coordinator checks current dispatch
+authority and the proposed role, grants, limits, assignment generation, repository,
+Issue, checkout, branch and full revision. Reconcile live readiness for the
+proposed operation, verify the approved workflow source pin and managed assets,
+and inspect competing sessions, worktrees and outstanding effects. Confirm
+required host capabilities are available. Apply the existing claim procedure
+for writers. Bind workers to that exact parent and generation. Verify reviewer
+independence and read-only access without taking a claim. Start only an
+authorized, held session without actionable work.
+
+Before dispatch, and again on recovery, require the trusted host to compare the
+following facts with the authorized assignment and project policy.
+
+- Observe the actual running session identity, role, current grants and limits,
+  generation, repository, Issue, canonical checkout root, branch, full HEAD and
+  verified workflow provenance. Confirm the exact prior session and assignment
+  during recovery. A reused address or role name cannot identify a session.
+- For each required capability distinguish requested, observed, unavailable and
+  mismatched values. Verify the effective model and reasoning effort when
+  required, actual approval routing and sandbox boundaries, including paths
+  and access limits. Launch arguments, configured defaults and idle status
+  cannot establish these facts. Never substitute a profile, bypass review or
+  change permissions to pass.
+- Run a harmless, authenticated exchange from the actual running context over
+  every required communication path and direction. Use a fresh attempt ID,
+  bounded attempts and a deadline. Bind the response to the exact challenge,
+  participants, channel, generation and target. Verify access to the required
+  operations inside that sandbox. A relay, an old ACK or a pending approval
+  cannot prove the route works.
+
+Serialize revalidation with dispatch and subsequent effects. A new dispatch
+requires proof the assignment is unsent. On recovery, reattach only to the
+verified session with confirmed prior delivery. For busy sessions wait within
+the existing budget. For blocked or stale sessions stop the affected work.
+For interruption, timeout or uncertain delivery reconcile actual effects with
+the original session, children, claim, Git and GitHub before any further action.
+Never replay a task or transfer ownership implicitly. Preserve work, return
+a redacted reason and next safe step to the coordinator and continue unrelated
+work. Omit credentials, private paths and raw probe data. Preflight success,
+automatic command approval and acknowledgements grant no implementation,
+merge, scope, permission or spending authority. Existing review gates remain.
+
 ### Optional technical challenge
 
 Ordinary work and resolved risks continue without escalation. For a consequential

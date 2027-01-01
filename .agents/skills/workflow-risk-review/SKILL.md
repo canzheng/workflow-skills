@@ -30,6 +30,12 @@ Report concrete findings with contract/risk, file/behavior, missing proof and ex
 remediation. Identify passed/failed/pending checks and residual uncertainty. Separate
 fixture-only proof from live integrations and record author/independence honestly.
 
+For coordinated launch and recovery, test the
+[execution preflight](../../../docs/workflow/contract.md#execution-preflight)
+with correct launch arguments but different effective settings. Repeat with
+a delayed response to an old probe, a newly blocked route inside the session
+and a revoked grant. Verify that no action or replay follows a failed check.
+
 ## Optional independent reasoning review
 
 An authorized [coordinated delivery](../../../docs/workflow/contract.md#coordinated-delivery)

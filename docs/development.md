@@ -138,6 +138,11 @@ in the full history. It exercises the committed candidate, so rerun after
 committing managed changes. See the
 [consumer launch guide](../templates/consumer/development.md#launch-and-review-policy).
 
+Run `python3 -m unittest discover -s tests/v2 -p test_preflight.py` for
+session eligibility and recovery. The installed coordination scenario also
+uses real claim generations and correlated receipts. Host observation and
+approval routing are simulated. See [execution preflight](workflow/contract.md#execution-preflight).
+
 Bundle 2.2 coordination tests require Git 2.43 or newer for
 [`show-ref --exists`](https://git-scm.com/docs/git-show-ref/2.43.0).
 Use `python3 -m unittest discover -s tests/v2 -p test_claims.py` for real
