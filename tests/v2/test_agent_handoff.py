@@ -144,6 +144,32 @@ class AgentHandoffTests(unittest.TestCase):
         with self.assertRaises(Conflict):
             replay.receive(dict(result, event_id='second-result'), RESULT_ROUTE, effective_profile=MODEL)
 
+    def test_lead_change_does_not_allow_a_second_challenge_at_the_same_revision(self):
+        replay = Replay()
+        self.assertEqual(replay.receive(challenge(), REVIEW_ROUTE, **CAPABILITY), 'received')
+        replacement = challenge(event_id='replacement-lead', sender='lead-b')
+        replacement_route = replace(REVIEW_ROUTE, sender='lead-b')
+        with self.assertRaises(Conflict):
+            replay.receive(replacement, replacement_route, **CAPABILITY)
+        self.assertEqual(
+            replay.receive(dict(replacement, revision=NEXT),
+                           replace(replacement_route, revision=NEXT), **CAPABILITY),
+            'received')
+
+    def test_inconclusive_result_cannot_omit_a_verified_profile(self):
+        replay = Replay()
+        self.assertEqual(replay.receive(challenge(), REVIEW_ROUTE, **CAPABILITY), 'received')
+        result = review()
+        original_revision = replace(RESULT_ROUTE, revision=FIRST)
+        omitted = dict(result, evidence=dict(result['evidence'], status='inconclusive',
+                                             effective_profile=None))
+        for profile in (MODEL, ('alternate', 'low')):
+            with self.subTest(profile=profile), self.assertRaises(Invalid):
+                replay.receive(omitted, original_revision, effective_profile=profile)
+        corrected = dict(result, evidence=dict(result['evidence'], status='inconclusive'))
+        self.assertEqual(replay.receive(corrected, original_revision, effective_profile=MODEL),
+                         'inconclusive')
+
     def test_inconclusive_and_unavailable_are_explicit_advisory_results(self):
         result = review()
         original_revision = replace(RESULT_ROUTE, revision=FIRST)

@@ -262,14 +262,16 @@ class Replay:
                 raise Conflict('Handoff already has a response of this type')
             if (message['type'] == 'ESCALATION_REQUEST'
                     and all(message[key] == source[key] for key in
-                            ('sender', 'repository', 'issue', 'revision'))):
-                raise Conflict('Revision already has a challenge request from this lead')
+                            ('repository', 'issue', 'revision'))):
+                raise Conflict('Issue revision already has a challenge request')
 
     @staticmethod
     def _review_result(message, original, route, effective_profile):
         evidence = message['evidence']
         status = evidence['status']
         claimed = evidence['effective_profile']
+        if claimed is None and effective_profile is not None:
+            raise Invalid('Challenge result omitted the verified review profile')
         if claimed is not None:
             pair = (claimed['model'], claimed['effort'])
             if effective_profile != pair or original.approved_profile != pair:
