@@ -465,6 +465,12 @@ individual reconciliation or perform native recovery; no close/reopen cycle is n
 
 ## Coordinated delivery
 
+Follow [execution preflight](workflow/contract.md#execution-preflight) on each
+start and recovery. If the first communication operation stalls, hold that
+assignment, inspect the actual session's approval route and sandbox and
+reconcile outstanding work. Report only a redacted discrepancy and safe next
+step. Repeat a fresh bounded probe after authorized resolution.
+
 The same exact-pin setup updates the three skills, contract, runtime and PR
 template. No new configuration or storage migration is needed for coordination.
 Keep profile choices in project instructions outside managed blocks. See the

@@ -470,17 +470,38 @@ policy outside managed blocks, review changed skills and guidance against
 provenance, and verify the staged update with the installed checker. Bootstrap
 restores the recorded pin. It cannot select a new one.
 
-If two sessions claim the same assignment or the coordinator restarts, pause
-affected writes. Compare live sessions, Issue ownership, PR head and local
-branches, worktrees and dirty files against trusted launch grants. Have the
-coordinator confirm the active writer before resuming. Preserve uncommitted
-work and do not infer transfer from silence. If the coordinator cannot be
-identified, ask the decision owner. Continue unrelated authorized work.
+### Diagnose a preflight hold
 
-If a requested review profile cannot be verified, report it unavailable and
-record the impact on the PR. Send unresolved shared decisions to the coordinator
-and requests for more authority or spend to the user. Never substitute a profile,
-treat a technical result as approval or retry recursively. See the
+Hold only the affected dispatch or operation and preserve existing work. Report
+the unmet requirement, whether evidence is unavailable or mismatched, the
+impact and the next safe action. Omit credentials, raw probe output and
+private host details. Continue unrelated authorized work.
+
+| Condition | Safe next action |
+| --- | --- |
+| The launcher reports success but the running identity, checkout or profile differs or is unavailable | Inspect the running session through trusted host controls. Compare its identity, role, repository, worktree, branch, full revision and workflow provenance with the current assignment. Verify its effective model and effort if required. Hold for reconciliation of any mismatch or missing observation, including when the launch arguments match the request. |
+| A required capability is missing, or the probe reaches an unexpected approval or sandbox restriction | Verify the effective approval route and sandbox in the running session. Use the designated approver for a required review. Ask the decision owner to resolve any required change to scope, access or spending. Preserve the approved profile and permission limits throughout diagnosis. |
+| The runtime is busy or the authenticated route is blocked or gives no receipt | Check the intended endpoints, route and approval state. Apply the bounded retry policy to the identical harmless probe where allowed. If delivery is uncertain, reconcile available evidence and keep dispatch held until all required directions are verified. |
+| There is a competing writer or the previous session is stale, interrupted or unreachable | Compare the live assignment, claim generation, process and child state, Issue, PR head and local work with the authorized target. Preserve uncommitted work. Use explicit coordinator recovery, including verified quiescence and preservation before an authorized transfer. |
+
+### Revalidate before resuming
+
+Recover the exact prior session and assignment from trusted host records and
+verify them against live authorization, readiness, ownership, GitHub and Git.
+Confirm the current generation and verify the actual environment again,
+including the effective profile where required, approval routing, sandbox and
+each required communication direction. Changes since launch require fresh
+evidence. If a session or owner cannot be recovered, keep the affected work
+held and have the decision owner resolve missing authority.
+
+Before repeating any consequential operation with an uncertain response,
+check its native records and reconcile what already happened. Resume only
+pending authorized work. Silence, a timeout or a lost acknowledgement provides
+no basis for replaying work, releasing a claim or transferring ownership. A
+receipt, successful preflight or automatic approval of a command establishes
+only its own result. Use the current grants for implementation, scope, merge
+and spending decisions. Record the effect of an unavailable review profile in
+PR evidence and keep required review gates in force. See the
 [delivery contract](contract.md) under Coordinated delivery.
 
 ### Upgrade and restart with bundle 2.2
@@ -499,9 +520,8 @@ Confirm no changes on rerun and verify a clean clone before adoption.
 
 On restart identify the existing private claim store through trusted host
 registration. Never provision a replacement to bypass an unknown owner or
-a failed read. Confirm the generation, session and child processes before
-resuming. If a writer crashed, preserve its index, unstaged and untracked
-files before explicit takeover. Check GitHub for uncertain message effects,
-then rescan the authorized consumer set and preview current prerequisites.
-A stale Ready label cannot authorize dispatch. Preserve independent holds and
-recover interrupted label edits through the coordinator.
+a failed read. If a writer crashed, preserve its index, unstaged and untracked
+files before explicit takeover. Rescan the authorized consumer set and
+preview current prerequisites. Use current readiness evidence for dispatch.
+Preserve independent holds and recover interrupted label edits through the
+coordinator.

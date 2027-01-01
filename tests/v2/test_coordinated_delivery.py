@@ -1,5 +1,6 @@
 """Exercise coordinated delivery through a pinned consumer installation."""
 import json
+from dataclasses import replace
 import pathlib
 import re
 import shutil
@@ -72,7 +73,8 @@ def exercise(target, authority, generation=None):
     reviewer = Assignment(session='reviewer', role='escalation-reviewer', grants=frozenset({'challenge'}), **binding)
     worker_grants = frozenset({'edit'})
     worker = delegate(lead, session='worker', grants=worker_grants)
-    assignments = {actor.session: actor for actor in (lead, worker, reviewer)}
+    competitor = replace(lead, session='competitor')
+    assignments = {actor.session: actor for actor in (lead, worker, reviewer, competitor)}
     registration = Registration(repository, 'test-host', target / '.git', authority)
 
     store = ClaimStore(registration, host_id='test-host', live_assignment=assignments.get)
@@ -80,10 +82,12 @@ def exercise(target, authority, generation=None):
         assert store.require_writer(lead.session, generation).generation == generation
         worker_claim = store.require_worker(lead.session, worker.session, generation, grants=worker_grants)
         assert worker_claim.generation == generation
+        exercise_preflight(target, store, lead, generation, recovery=True)
         return
 
     store.provision()
     claim = store.acquire(lead.session, expected=None).claim
+    exercise_preflight(target, store, lead, claim.generation, recovery=False)
     assert store.require_worker(lead.session, worker.session, claim.generation, grants=worker_grants) == claim
 
     replay = Replay()
@@ -130,9 +134,62 @@ def exercise(target, authority, generation=None):
     print(claim.generation)
 
 
-def exercise_reconciliation(lead, artifact, replay, result_route, review_result):
-    from dataclasses import replace
+def exercise_preflight(target, store, lead, generation, recovery):
+    from core import Conflict
+    from handoff import Replay, Route
+    from records import Execution, Probe, preflight
 
+    pin = json.loads((target / '.workflow/install-manifest.json').read_text())['source_revision']
+    required = Execution(lead, generation, pin, 'designated-approver', 'worktree', 'peer',
+                         frozenset({'send', 'receive'}), None)
+    current = store.require_writer(lead.session, generation)
+    observed = replace(required, assignment=store.live_assignment(lead.session), generation=current.generation)
+    route = Route(lead.session, 'peer', lead.repository, lead.issue, lead.revision,
+                  frozenset({'QUESTION'}), 'lead', 'lead')
+    reverse = Route('peer', lead.session, lead.repository, lead.issue, lead.revision,
+                    frozenset({'ACK'}), 'lead', 'lead')
+    replay = Replay()
+    envelope = dict(version=1, repository=lead.repository, issue=lead.issue, revision=lead.revision)
+    attempt = uuid4().hex
+
+    def send(event_id):
+        question = dict(envelope, sender=lead.session, recipient='peer', event_id=event_id,
+                        type='QUESTION', requested_action='answer_question',
+                        evidence=dict(question='Route available?', context='Harmless probe'))
+        assert replay.receive(question, route) == 'received'
+
+    def receipt(event_id):
+        ack = dict(envelope, sender='peer', recipient=lead.session, event_id=uuid4().hex,
+                   type='ACK', correlation_id=event_id, requested_action='record_receipt', evidence={})
+        assert replay.receive(ack, reverse) == 'acknowledged'
+        return Probe(ack['correlation_id'], ack['recipient'], current.generation, 'peer', 'confirmed', True)
+
+    # Adapter observations stand in for the host's live policy and probe deadline.
+    facts = dict(action='edit', authorized=True, ready=True, ownership_verified=True,
+                 provenance_verified=True, attempt=attempt, recovery=recovery,
+                 delivery='confirmed' if recovery else 'unsent')
+
+    def decide(probe, **overrides):
+        return preflight(required, observed, probe=probe, **(facts | overrides)).outcome
+
+    send('previous')
+    send(attempt)
+    assert decide(receipt('previous')) == 'hold'
+    assert decide(None) == 'hold'  # Session started but communication needs intervention.
+    fresh = receipt(attempt)
+    assert decide(fresh, delivery='uncertain') == 'hold'
+    assert decide(fresh, authorized=False) == 'hold'
+    assert decide(fresh) == ('reattach' if recovery else 'eligible')
+    try:
+        store.require_writer('competitor', generation)
+    except Conflict:
+        assert decide(fresh, ownership_verified=False) == 'hold'
+    else:
+        raise AssertionError('Competing session passed ownership check')
+    assert store.require_writer(lead.session, generation) == current
+
+
+def exercise_reconciliation(lead, artifact, replay, result_route, review_result):
     from reconcile import Delivery, Issue, PhaseGrant, Readiness, Target, preview, reconcile
 
     repository = lead.repository

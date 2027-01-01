@@ -1,4 +1,4 @@
-"""Pure snapshot helpers for native GitHub operations; no client or state store."""
+"""Pure snapshot helpers for native records and coordinated assignments."""
 import argparse
 import json
 import pathlib
@@ -71,6 +71,103 @@ def review_route(*, consequential, unresolved, attempted, requested, effective):
             or requested != effective):
         return 'unavailable'
     return 'request'
+
+
+@dataclass(frozen=True)
+class Execution:
+    """Policy requirements or independently observed facts for one session."""
+    assignment: Assignment
+    generation: str
+    workflow_revision: str
+    approval_route: str
+    sandbox: str
+    channel: str
+    capabilities: frozenset[str]
+    profile: tuple[str, str] | None
+
+
+@dataclass(frozen=True)
+class Probe:
+    """Host observation of a bounded exchange in the actual runtime."""
+    attempt: str
+    session: str
+    generation: str
+    channel: str
+    status: str
+    timely: bool
+
+
+@dataclass(frozen=True)
+class Preflight:
+    outcome: str
+    reason: str
+    next_action: str
+
+
+def _present(value):
+    return type(value) is str and bool(value.strip())
+
+
+def _capabilities(values):
+    return type(values) is frozenset and all(_present(value) for value in values)
+
+
+def _profile_pair(pair):
+    return type(pair) is tuple and len(pair) == 2 and all(_present(value) for value in pair)
+
+
+def preflight(expected, observed, *, action, authorized, ready, ownership_verified,
+              provenance_verified, attempt, probe, recovery, delivery):
+    """Compare trusted snapshots only. Never launch, authorize, send or replay work."""
+    def hold(reason, step='Reconcile the affected assignment with the coordinator'):
+        return Preflight('hold', reason, step)
+
+    for fact, verified in (('authorization', authorized), ('readiness', ready),
+                           ('ownership', ownership_verified), ('provenance', provenance_verified)):
+        if verified is not True:
+            return hold(f'{fact} unverified')
+    if type(expected) is not Execution or type(observed) is not Execution:
+        return hold('execution evidence unavailable')
+    target = expected.assignment
+    live = observed.assignment
+    if type(target) is not Assignment or type(live) is not Assignment:
+        return hold('assignment unavailable')
+    if (target != live or type(target.issue) is not int or target.revision == '0' * 40
+            or target.role == 'standalone' or not _capabilities(target.grants)
+            or not permits(live, action, session=target.session, repository=target.repository,
+                           issue=target.issue, branch=target.branch, worktree=target.worktree,
+                           revision=target.revision)):
+        return hold('assignment or grant mismatch')
+    for name in ('generation', 'workflow_revision', 'approval_route', 'sandbox', 'channel'):
+        required = getattr(expected, name)
+        actual = getattr(observed, name)
+        if not _present(required) or not _present(actual):
+            return hold(f'{name} unavailable')
+        if required != actual:
+            return hold(f'{name} mismatch')
+    if (not re.fullmatch('[0-9a-f]{40}', expected.workflow_revision)
+            or expected.workflow_revision == '0' * 40):
+        return hold('invalid workflow revision')
+    if (not _capabilities(expected.capabilities) or not _capabilities(observed.capabilities)
+            or not expected.capabilities <= observed.capabilities):
+        return hold('required capability unavailable')
+    if expected.profile is not None or target.role == 'escalation-reviewer':
+        if not _profile_pair(expected.profile) or not _profile_pair(observed.profile):
+            return hold('required profile unavailable')
+        if observed.profile != expected.profile:
+            return hold('effective profile mismatch')
+
+    if (type(probe) is not Probe or not _present(attempt)
+            or (probe.attempt, probe.session, probe.generation, probe.channel) !=
+            (attempt, target.session, expected.generation, expected.channel)):
+        return hold('probe missing or stale', 'Verify the current session and use a fresh bounded probe')
+    if probe.status != 'confirmed' or probe.timely is not True:
+        return hold('communication unconfirmed', 'Inspect the route and resolve any pending prompt')
+    if recovery is True and delivery == 'confirmed':
+        return Preflight('reattach', 'prior delivery confirmed', 'Reattach without resending work')
+    if recovery is False and delivery == 'unsent':
+        return Preflight('eligible', 'preflight passed', 'Revalidate before authorized dispatch')
+    return hold('delivery unresolved', 'Inspect prior effects and the original session before proceeding')
 
 
 def source_match(items, source_id):

@@ -44,6 +44,16 @@ owner. On restart inspect the claim, active sessions, local changes and GitHub.
 Refuse duplicate launches. Preserve dirty work and verify cessation of prior
 writes before release or explicit takeover.
 
+Before starting or recovering a coordinated session, follow
+[execution preflight](../../../docs/workflow/contract.md#execution-preflight).
+Reconcile live readiness, grants, assignment generation, provenance and competing
+execution. Hold actionable work until the host verifies the actual running
+identity, target, required profile and capabilities, approval route, sandbox
+and a fresh bounded communication exchange. On recovery verify the exact prior
+binding and delivery. Never resend uncertain work or infer permission from
+an ACK, command approval or successful check. Preserve work, report a redacted
+blocker and next safe action, and continue unrelated authorized work.
+
 Use [correlated handoffs](../../../docs/workflow/agent-handoff.md) for peer
 questions, drafts, blockers and revision-bound evidence. Authenticate endpoints
 outside the payload. Acknowledge receipt once and check actual effects before

@@ -85,12 +85,35 @@ of one challenge. Define required independent PR approvals separately. The
 host must confirm the effective settings. An unavailable profile must be
 reported, even if another setting is available.
 
-Launch each session with a unique identity, role, accountable lead, approved
-Issue URL, branch, worktree, full SHA, task, file limits, grants and budget.
-Bind a reviewer independently from the author. For example, a worker assigned
-only tests reports results to the lead, who publishes them. A request to
-transfer the Issue goes to the coordinator. Follow the
-[delivery contract](contract.md) under Coordinated delivery.
+Before starting a coordinated session, the host reconciles the unique session
+identity, role, accountable lead, current authorization and assignment
+generation, canonical repository and Issue, branch, worktree, full revision,
+workflow provenance, file limits, grants and budget. Check readiness,
+required host capabilities and competing execution through the existing
+coordinator and claim procedures. Start the session without its assignment
+payload and dispatch only after the host verifies the running context.
+Follow the [delivery contract](contract.md) under Coordinated delivery.
+
+### Example coordinated profiles
+
+| Profile | Requested scope | Required live evidence before dispatch |
+| --- | --- | --- |
+| Scoped writer | A worker may edit assigned test files and run the approved tests under the lead's current writer claim. It sends evidence to the lead. | The running worker has the assigned identity, role and exact checkout. The current writer claim and delegated scope match. Inspect the sandbox's write and command restrictions for the task and confirm that any required approvals reach the designated approver. Check the effective model and reasoning effort when project policy requires them. |
+| Read-only reviewer | An independent reviewer inspects the specified Ready PR revision and reports findings to the coordinator. The project selects a required review model and reasoning effort. | The running reviewer has an identity independent of the authors, can read the pinned checkout and approved PR evidence, and has the exact required model and effort. Inspect the sandbox and approval routing for read-only review. Limit the assignment to inspection and reporting to the coordinator. |
+
+For either profile, run a bounded communication check from the actual runtime
+under the assignment's approved sandbox and approval policy. Use the intended
+route and authenticated endpoints for each required direction. Exchange a
+harmless test message with a correlated receipt, within a fixed deadline and
+attempt limit. Use fixture content and avoid Issue or PR writes. A launcher
+success or an idle status leaves the route unverified. A pending approval or
+missing receipt leaves the affected direction unverified.
+
+Compare requested settings with host-observed settings and record unavailable
+or mismatched required values explicitly. Hold dispatch until all required
+facts match. A confirmed preflight and a communication receipt carry evidence
+only. Implementation, scope, merge and spending authority come from the
+trusted assignment and applicable project approvals.
 
 For all host imports, start a fresh `python3 -I -B` process at the verified
 consumer root. Before importing runtime modules, use `import sys` and
@@ -124,6 +147,45 @@ After checking escalation authority, call `review_route` with keyword flags
 work, `request` for an eligible first challenge with a matching profile,
 `unavailable` for a missing or mismatched profile, or `refer` for a remaining
 disagreement after an attempt. Nothing is launched or approved by these checks.
+
+### Optional execution check in records.py
+
+Use the import precautions above. The host constructs two
+`Execution(assignment, generation, workflow_revision, approval_route, sandbox,
+channel, capabilities, profile)` values. Take the expected binding from the
+authorized assignment (the exact prior binding on recovery). Build the observed
+one independently from live host and checkout evidence. Use an opaque assignment
+generation bound to the current claim for writers, the full workflow source SHA,
+policy identifiers for the effective approval path, sandbox boundaries and route,
+a frozen set of capabilities, and a (model, effort) tuple. Use an expected
+profile of `None` only if policy requires no pair. Escalation reviewers always
+require a pair. Use `None` for unavailable
+observations. Verify actual restrictions behind identifiers before comparing.
+
+Call `preflight(expected, observed, ...)` with these keyword arguments.
+
+- `action` names the operation to check against the live assignment.
+  `authorized` needs current dispatch and task authorization, including parent
+  grants and any separate review requirements. `ready` needs live reconciliation
+  for that operation. `ownership_verified` needs the applicable writer or
+  read-only checks and no conflicting execution. `provenance_verified` needs
+  verified managed assets against the approved pin. Supply true only for
+  independently established facts.
+- Generate a unique `attempt` per check. Bind it to both endpoints, the exact
+  target and the deadline. Pass `probe=Probe(attempt, session, generation,
+  channel, status, timely)` from actual observations, with status `confirmed`
+  and `timely=True` only after a matching exchange within budget. Check every
+  required route and hold the assignment if any check fails.
+- Use `recovery=False` and `delivery="unsent"` only for a verified first
+  dispatch. Use `recovery=True` and `delivery="confirmed"` only for the
+  confirmed existing assignment with no unresolved effects. Otherwise report
+  the actual state, for example `busy` or `uncertain`.
+
+The result contains `outcome`, `reason` and `next_action`. Treat `eligible`
+as a check for first dispatch and `reattach` as recovery without sending work.
+A `hold` affects only this assignment. The helper never performs a probe or
+grants rights. The host verifies currency and serializes the final check with
+any authorized action.
 
 ## Optional coordination helpers
 
