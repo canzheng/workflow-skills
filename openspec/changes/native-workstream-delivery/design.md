@@ -3,7 +3,8 @@
 Keep one active writer per Issue and use an Issue-scoped lookup for shared
 lead identities. Two different Issue refs can both win an expected-old update.
 Serialize checkout selection and publication under a short local directory
-lock. A crash drops that lock. The single Git claim record remains authoritative
+lock shared with the publishing Git child. If the caller crashes, an outstanding
+publication retains the lock until it exits. The Git claim remains authoritative
 for ownership. No task database or supervision service is needed.
 
 Native children inherit tool settings. The launcher checks their original

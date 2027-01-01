@@ -39,8 +39,9 @@ error. Read errors, corrupt records and unavailable storage block dispatch.
 Use the same updated helper for all coordinated writers. On acquisition or
 transfer it briefly locks the private directory with local `flock`, checks
 other Issue refs and publishes the Git update. This prevents two Issues
-racing for one checkout or branch. The lock ends with the update or process
-exit. It is never held for implementation. The claim remains the only
+racing for one checkout or branch. The publishing Git process inherits the
+lock so an interrupted caller cannot leave a pending update unprotected.
+The lock ends when both close their descriptors. It is never held for edits. The claim remains the only
 ownership record. A missing directory lock capability blocks acquisition and
 transfer. Before upgrading, quiesce older claim writers and reconcile existing
 assignments. Older helpers do not participate in checkout serialization.
@@ -136,7 +137,9 @@ with the launcher. Here `parent` is the exact lead assignment. Supply the
 actual handle, attempt and intended action to
 `store.require_native(task, handle=handle, attempt=attempt, action=action, ...)`.
 For `edit`, provide `paths` as a nonempty frozen subset of approved
-checkout-relative file names. For `test`, use an empty file set and restrict
+checkout-relative file names. Avoid redirects, nested checkouts and hard
+links. Recheck before writing because validation cannot freeze a path.
+For `test`, use an empty file set and restrict
 commands to the authorized tests. For `review` or `challenge`, use empty
 file sets and pass `fresh=True, report_only=True` only after confirming the
 fresh launch and report-only brief. A challenge requires the escalation

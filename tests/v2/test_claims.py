@@ -43,8 +43,19 @@ def contend(payload):
     assignment = Assignment(**dict(payload['assignment'], grants=frozenset(payload['assignment']['grants'])))
     barrier = Path(payload['barrier'])
 
+    if payload.get('interrupt_publisher'):
+        class InterruptedParent(subprocess.Popen):
+            def __init__(self, args, *extra, **kwargs):
+                super().__init__(args, *extra, **kwargs)
+                if 'update-ref' in args:
+                    os._exit(73)  # Git still holds an outstanding publication.
+
+        subprocess.Popen = InterruptedParent
+
     class BarrierStore(ClaimStore):
         def _write(self, claim, old_oid):
+            if payload.get('interrupt_publisher'):
+                return super()._write(claim, old_oid)
             if payload.get('crash_after_commit'):
                 if super()._write(claim, old_oid):
                     os._exit(73)  # Ref committed, caller never received the response.
@@ -212,6 +223,13 @@ class ClaimTests(unittest.TestCase):
         with self.assertRaises(Invalid):
             paths = frozenset({'../tracked'})
             self.store.require_native(replace(task, files=paths), **(request | dict(paths=paths)))
+        os.link(self.second / 'tracked', self.first / 'alias')
+        (self.first / 'redirect').symlink_to(self.second / 'tracked')
+        git(self.first, 'init', '-q', 'nested')
+        for name in ('.workflow', 'alias', 'redirect', 'nested/new-file'):
+            paths = frozenset({name})
+            with self.subTest(name=name), self.assertRaises(Invalid):
+                self.store.require_native(replace(task, files=paths), **(request | dict(paths=paths)))
         with self.assertRaises(Invalid):
             self.store.acquire(task.handle)
         with self.assertRaises(Invalid):
@@ -284,6 +302,36 @@ class ClaimTests(unittest.TestCase):
         self.assertFalse(restarted.acquire(self.a.session, expected=released.generation).changed)
         with self.assertRaises(Conflict):
             restarted.release(self.a.session, acquired.claim.generation, **stopped)
+
+    def test_outstanding_git_publication_keeps_checkout_reserved_after_caller_crash(self):
+        import fcntl
+
+        payload = dict(registration=dict(asdict(self.registration), common_dir=str(self.registration.common_dir)),
+                       assignment=assignment_data(self.a), barrier=str(self.home / 'unused'),
+                       interrupt_publisher=True)
+        # Keep the real Git child waiting on its own ref until after its parent exits.
+        git(self.store.path, 'config', 'core.filesRefLockTimeout', '10000')
+        ref = self.store.path / self.store._ref(self.a.issue)
+        ref.parent.mkdir(parents=True, exist_ok=True)
+        blocker = ref.with_suffix('.lock')
+        blocker.touch()
+        try:
+            result = subprocess.run([sys.executable, __file__, json.dumps(payload)], timeout=15)
+            self.assertEqual(result.returncode, 73)
+            self.assertFalse(ref.exists())
+            directory = os.open(self.store.path, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(directory, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(directory)
+        finally:
+            blocker.unlink()
+        wait_for([ref])
+        self.assertEqual(self.store.inspect(self.coordinator.session).owner, self.a.session)
+        self.assignments[self.b.session] = replace(self.a, session=self.b.session, issue=36)
+        with self.assertRaisesRegex(Conflict, 'dedicated'):
+            self.store.acquire(self.b.session)
 
     def test_process_crash_after_atomic_acquire_does_not_enable_second_launch(self):
         payload = dict(registration=dict(asdict(self.registration), common_dir=str(self.registration.common_dir)),

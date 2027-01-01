@@ -4,6 +4,7 @@ import json
 import os
 import pathlib
 import re
+import stat
 import subprocess
 import tempfile
 import uuid
@@ -78,14 +79,14 @@ def _generation(value):
     return isinstance(value, str) and _GENERATION.fullmatch(value) is not None
 
 
-def _git(*args, data=None, allowed=(0,)):
+def _git(*args, data=None, allowed=(0,), pass_fds=()):
     # A tool session's Git environment must not redirect the authority or the target.
     env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
     env.update(GIT_CONFIG_NOSYSTEM='1', GIT_CONFIG_GLOBAL=os.devnull, GIT_NO_REPLACE_OBJECTS='1')
     try:
         result = subprocess.run(
             ['git', '--no-optional-locks', '-c', f'core.hooksPath={os.devnull}', *args],
-            input=data, capture_output=True, check=False, env=env)
+            input=data, capture_output=True, check=False, env=env, pass_fds=pass_fds)
     except (OSError, ValueError) as exc:
         raise Invalid('Git claim verification is unavailable') from exc
     if result.returncode not in allowed:
@@ -100,6 +101,26 @@ def _encode(claim):
 def _require_generation(generation):
     if not _generation(generation):
         raise Invalid('Require an exact claim generation')
+
+
+def _check_file(root, name):
+    if (not _text(name) or pathlib.Path(name).is_absolute()
+            or any(part in ('', '.', '..', '.git') for part in name.split('/'))):
+        raise Invalid('Require exact checkout-relative files')
+    current = root
+    try:
+        for part in name.split('/'):
+            current /= part
+            info = current.lstat()
+            if current == root / name:
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise Invalid('Require regular files without links')
+            elif not stat.S_ISDIR(info.st_mode) or os.path.lexists(current / '.git'):
+                raise Invalid('Cannot edit through redirects or nested checkouts')
+    except FileNotFoundError:
+        return  # New file or directory. Revalidate immediately before writing.
+    except OSError as exc:
+        raise Invalid('Cannot verify checkout-relative file') from exc
 
 
 def _confirm(stopped, preserved):
@@ -254,23 +275,24 @@ class ClaimStore:
         if claim.operation not in ('acquire', 'transfer'):
             return self._publish(claim, old_oid)
         # Different Issue refs can race for the same checkout. Serialize only
-        # checkout selection and publication. A crash drops the directory lock.
+        # checkout selection and publication. Keep the lock in the publishing
+        # Git child too, since it may complete after the parent has exited.
         try:
             import fcntl
             directory = os.open(self.path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
             try:
                 fcntl.flock(directory, fcntl.LOCK_EX)
                 self._check_checkout(claim)
-                return self._publish(claim, old_oid)
+                return self._publish(claim, old_oid, pass_fds=(directory,))
             finally:
                 os.close(directory)
         except (ImportError, AttributeError, OSError) as exc:
             raise Conflict('Cannot serialize local checkout selection. Hold dispatch.') from exc
 
-    def _publish(self, claim, old_oid):
+    def _publish(self, claim, old_oid, *, pass_fds=()):
         oid = self._store_git('hash-object', '-w', '--stdin', data=_encode(claim)).stdout.strip().decode('ascii')
         return self._store_git('update-ref', '--no-deref', self._ref(claim.issue), oid,
-                               old_oid, allowed=(0, 1, 128)).returncode == 0
+                               old_oid, allowed=(0, 1, 128), pass_fds=pass_fds).returncode == 0
 
     def _transition(self, assignment, previous, operation):
         return Claim(self.repository, assignment.issue, assignment.session, assignment.branch,
@@ -361,10 +383,7 @@ class ClaimStore:
                     raise Invalid('Require an explicit subset of approved files')
                 root = pathlib.Path(owner.worktree)
                 for name in task.files:
-                    if (not _text(name) or pathlib.Path(name).is_absolute()
-                            or any(part in ('', '.', '..', '.git') for part in name.split('/'))
-                            or (root / name).resolve() != root / name):
-                        raise Invalid('Require exact checkout-relative files without redirects')
+                    _check_file(root, name)
             elif paths or task.files:
                 raise Invalid('A test task cannot request implementation edits')
         else:
