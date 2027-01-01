@@ -37,7 +37,11 @@ class Claim:
     revision: str
     generation: str
     previous: str | None
-    state: str
+    operation: str
+
+    @property
+    def state(self):
+        return 'released' if self.operation == 'release' else 'active'
 
 
 @dataclass(frozen=True)
@@ -107,7 +111,8 @@ class ClaimStore:
             raise Invalid('The registered Git common directory must be an existing canonical absolute path')
         self.repository = _canonical(registration.repository)
         self.common_dir = common_dir
-        self.authority_id = registration.authority_id
+        self.binding = (('workflow.authority', registration.authority_id),
+                        ('workflow.repository', self.repository), ('workflow.host', host_id))
         self.live_assignment = live_assignment
         self.path = common_dir / _STORE
 
@@ -124,8 +129,8 @@ class ClaimStore:
                 private = pathlib.Path(staging) / _STORE
                 _git('init', '--bare', '--template=', '--object-format=sha1', str(private))
                 private.chmod(0o700)
-                _git('--git-dir', str(private), 'config', '--local', 'workflow.authority', self.authority_id)
-                _git('--git-dir', str(private), 'config', '--local', 'workflow.repository', self.repository)
+                for key, value in self.binding:
+                    _git('--git-dir', str(private), 'config', '--local', key, value)
                 os.rename(private, self.path)
         except OSError as exc:
             raise Conflict('Could not provision the private Git claim authority') from exc
@@ -136,9 +141,9 @@ class ClaimStore:
     def _verify_store(self):
         if self.path.resolve() != self.path or not self.path.is_dir():
             raise Conflict('The registered claim authority is missing or relocated. Stop coordinated dispatch.')
-        for key, value in (('workflow.authority', self.authority_id), ('workflow.repository', self.repository)):
+        for key, value in self.binding:
             values = self._store_git('config', '--local', '--get-all', key).stdout
-            if values != value.encode('ascii') + b'\n':
+            if values != os.fsencode(value) + b'\n':
                 raise Conflict('The private Git claim authority does not match its trusted registration')
 
     def _target(self, session, action, roles):
@@ -190,19 +195,22 @@ class ClaimStore:
             raise Conflict('Invalid claim record object')
         data = self._store_git('cat-file', 'blob', oid).stdout
         try:
+            if self._store_git('hash-object', '--stdin', data=data).stdout.strip() != oid.encode('ascii'):
+                raise ValueError('Claim contents do not match the referenced object')
             claim = Claim(**json.loads(data))
             if (claim.repository != self.repository or type(claim.issue) is not int
-                    or claim.issue != issue or claim.state not in ('active', 'released')
+                    or claim.issue != issue
+                    or claim.operation not in ('acquire', 'release', 'transfer', 'refresh')
                     or not all(_text(value) for value in
                                (claim.owner, claim.branch, claim.worktree, claim.revision))
                     or not pathlib.Path(claim.worktree).is_absolute()
                     or not _REVISION.fullmatch(claim.revision) or not _generation(claim.generation)
                     or (claim.previous is not None and not _generation(claim.previous))
                     or claim.previous == claim.generation
-                    or (claim.state == 'released' and claim.previous is None)
+                    or (claim.operation != 'acquire' and claim.previous is None)
                     or _encode(claim) != data):
                 raise ValueError('Invalid claim record')
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, RecursionError) as exc:
             raise Conflict('Corrupt or ambiguous claim record. Stop coordinated dispatch.') from exc
         return claim, oid
 
@@ -211,9 +219,9 @@ class ClaimStore:
         return self._store_git('update-ref', '--no-deref', self._ref(claim.issue), oid,
                                old_oid, allowed=(0, 1, 128)).returncode == 0
 
-    def _transition(self, assignment, previous, *, state='active'):
+    def _transition(self, assignment, previous, operation):
         return Claim(self.repository, assignment.issue, assignment.session, assignment.branch,
-                     assignment.worktree, assignment.revision, uuid.uuid4().hex, previous, state)
+                     assignment.worktree, assignment.revision, uuid.uuid4().hex, previous, operation)
 
     @staticmethod
     def _matches(claim, assignment, *, revision=True):
@@ -221,6 +229,10 @@ class ClaimStore:
                 and (claim.owner, claim.branch, claim.worktree) ==
                 (assignment.session, assignment.branch, assignment.worktree)
                 and (not revision or claim.revision == assignment.revision))
+
+    def _replay(self, claim, owner, previous, operation):
+        return (self._matches(claim, owner) and claim.previous == previous
+                and claim.operation == operation)
 
     def _owner(self, session):
         return self._target(session, 'edit', ('lead',))
@@ -231,15 +243,15 @@ class ClaimStore:
             raise Invalid('Expected release generation is invalid')
         owner = self._owner(session)
         current, oid = self._read(owner.issue)
-        if self._matches(current, owner) and current.previous == expected:
+        if self._replay(current, owner, expected, 'acquire'):
             return Transition(current, False)
         if (current is None and expected is None) or (
                 current is not None and current.state == 'released' and current.generation == expected):
-            claim = self._transition(owner, expected)
+            claim = self._transition(owner, expected, 'acquire')
             if self._write(claim, oid):
                 return Transition(claim, True)
             current, _ = self._read(owner.issue)
-            if self._matches(current, owner) and current.previous == expected:
+            if self._replay(current, owner, expected, 'acquire'):
                 return Transition(current, False)
         raise Conflict('Issue claim is active, stale or changed concurrently. Do not start a writer.')
 
@@ -251,8 +263,10 @@ class ClaimStore:
 
     def require_writer(self, session, generation):
         """Revalidate an already launched writer at the exact live generation."""
+        return self._writer_claim(self._owner(session), generation)
+
+    def _writer_claim(self, owner, generation):
         _require_generation(generation)
-        owner = self._owner(session)
         claim, _ = self._read(owner.issue)
         if not self._matches(claim, owner) or claim.generation != generation:
             raise Conflict('Writer no longer owns the exact live claim')
@@ -260,12 +274,10 @@ class ClaimStore:
 
     def require_worker(self, lead, worker, generation, *, grants):
         """Revalidate an already authorized subordinate within a serialized writer run."""
-        claim = self.require_writer(lead, generation)
         owner = self._owner(lead)
+        claim = self._writer_claim(owner, generation)
         assignment = self._target(worker, 'edit', ('worker',))
-        if (assignment != delegate(owner, session=worker, grants=grants)
-                or (owner.branch, owner.worktree, owner.revision) !=
-                (claim.branch, claim.worktree, claim.revision)):
+        if assignment != delegate(owner, session=worker, grants=grants):
             raise Invalid('Worker assignment exceeds live lead and subtask grants')
         return claim
 
@@ -277,7 +289,7 @@ class ClaimStore:
         current, oid = self._read(owner.issue)
         if not self._matches(current, owner) or current.generation != generation:
             raise Conflict('Release requires the exact current writer generation')
-        claim = self._transition(owner, generation, state='released')
+        claim = self._transition(owner, generation, 'release')
         if not self._write(claim, oid):
             raise Conflict('Claim changed during release. Stop and reconcile.')
         return claim
@@ -291,16 +303,16 @@ class ClaimStore:
         if authority.issue != owner.issue or authority.session == owner.session:
             raise Invalid('Transfer requires a distinct coordinator for the same Issue')
         current, oid = self._read(owner.issue)
-        if current is not None and current.previous == generation and self._matches(current, owner):
+        if self._replay(current, owner, generation, 'transfer'):
             return Transition(current, False)
         if (current is None or current.state != 'active' or current.generation != generation
                 or current.owner == owner.session):
             raise Conflict('Transfer requires the exact active generation and a distinct incoming session')
-        claim = self._transition(owner, generation)
+        claim = self._transition(owner, generation, 'transfer')
         if self._write(claim, oid):
             return Transition(claim, True)
         current, _ = self._read(owner.issue)
-        if self._matches(current, owner) and current.previous == generation:
+        if self._replay(current, owner, generation, 'transfer'):
             return Transition(current, False)
         raise Conflict('Claim changed during transfer. Do not start a writer.')
 
@@ -313,7 +325,8 @@ class ClaimStore:
             raise Conflict('Refresh requires the exact active writer generation')
         if current.revision == owner.revision:
             return Transition(current, False)
-        claim = replace(current, revision=owner.revision, previous=generation, generation=uuid.uuid4().hex)
+        claim = replace(current, revision=owner.revision, previous=generation,
+                        generation=uuid.uuid4().hex, operation='refresh')
         if not self._write(claim, oid):
             raise Conflict('Claim changed during refresh. Stop and reconcile.')
         return Transition(claim, True)

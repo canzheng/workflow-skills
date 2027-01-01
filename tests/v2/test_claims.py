@@ -220,6 +220,8 @@ class ClaimTests(unittest.TestCase):
                                             stopped=True, preserved=True)
         self.assertFalse(replay.changed)
         self.assertEqual(replay.claim, new.claim)
+        with self.assertRaises(Conflict):
+            self.store.acquire(self.b.session, expected=original.generation)
         self.assertEqual(self.store.require_writer(self.b.session, new.claim.generation), new.claim)
         self.assertEqual(git(self.first, 'status', '--porcelain'), before)
         self.assertEqual(git(self.first, 'diff', '--cached'), index)
@@ -239,6 +241,9 @@ class ClaimTests(unittest.TestCase):
         with self.assertRaises(Conflict):
             self.store.require_writer(self.a.session, claim.generation)
         current = self.store.refresh(self.a.session, claim.generation).claim
+        with self.assertRaises(Conflict):
+            self.store.transfer(self.coordinator.session, self.a.session, claim.generation,
+                                stopped=True, preserved=True)
         self.assertEqual(current.revision, refreshed.revision)
         self.assertNotEqual(current.generation, claim.generation)
         self.assertEqual(self.store.require_writer(self.a.session, current.generation), current)
@@ -260,6 +265,24 @@ class ClaimTests(unittest.TestCase):
         self.store.release(self.a.session, claim.generation, stopped=True, preserved=True)
         with self.assertRaises(Conflict):
             self.store.require_worker(self.a.session, worker.session, claim.generation, grants=grants)
+
+    def test_worker_cannot_mix_claim_and_delegation_from_different_issues(self):
+        claim = self.store.acquire(self.a.session).claim
+        self.assignments[self.b.session] = replace(self.b, issue=36)
+        self.store.acquire(self.b.session)
+        moved = replace(self.a, issue=36)
+        grants = frozenset({'edit'})
+        self.assignments['worker'] = delegate(moved, session='worker', grants=grants)
+
+        def lookup(session):
+            assignment = self.assignments[session]
+            if session == self.a.session:
+                self.assignments[session] = moved
+            return assignment
+
+        self.store.live_assignment = lookup
+        with self.assertRaises(Invalid):
+            self.store.require_worker(self.a.session, 'worker', claim.generation, grants=grants)
 
     def test_read_only_escalation_lifecycle_does_not_mutate_holder(self):
         claim = self.store.acquire(self.a.session).claim
@@ -295,6 +318,10 @@ class ClaimTests(unittest.TestCase):
             ClaimStore(None, host_id='trusted-host', live_assignment=self.assignments.get)
         with self.assertRaises(Invalid):
             ClaimStore(self.registration, host_id='other-host', live_assignment=self.assignments.get)
+        rebound = ClaimStore(replace(self.registration, host_id='other-host'), host_id='other-host',
+                             live_assignment=self.assignments.get)
+        with self.assertRaises(Conflict):
+            rebound.acquire(self.a.session)
         clone = self.home / 'clone'
         git(self.home, 'clone', str(self.repo), str(clone))
         other = self.bind('other', 'lead', clone, 'edit')
@@ -326,6 +353,23 @@ class ClaimTests(unittest.TestCase):
         with self.assertRaisesRegex(Conflict, 'missing or relocated'):
             self.store.acquire(self.a.session)
         self.assertFalse(self.store.path.exists())
+
+    def test_damaged_active_object_cannot_replay_a_released_record(self):
+        def blob():
+            oid = git(self.store.path, 'show-ref').split()[0]
+            return self.store.path / 'objects' / oid[:2] / oid[2:]
+
+        claim = self.store.acquire(self.a.session).claim
+        released = self.store.release(self.a.session, claim.generation, stopped=True, preserved=True)
+        stale_bytes = blob().read_bytes()
+        self.store.acquire(self.a.session, expected=released.generation)
+        active = blob()
+        active.chmod(0o600)
+        active.write_bytes(stale_bytes)
+        with self.assertRaises(Conflict):
+            self.store.inspect(self.coordinator.session)
+        with self.assertRaises(Conflict):
+            self.store.acquire(self.b.session, expected=released.generation)
 
     def test_corrupt_records_and_symbolic_refs_never_authorize_launch(self):
         ref = 'refs/claims/' + REPOSITORY.lower().encode('ascii').hex() + '/35'

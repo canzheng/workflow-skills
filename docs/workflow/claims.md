@@ -20,14 +20,16 @@ message cannot establish authority.
 The trusted host owns registration, authenticated session identities, live
 assignments, process launch and child supervision. It prevents writes outside the
 authorized writer run and serializes subordinate edits through that writer.
-Revalidate before mutations and after resuming. A generation check is a momentary
+Serialize assignment and grant changes (including revocation) with validation,
+claim mutation, launch and authorized effects for that assignment across host
+processes. Revalidate before launch, before mutations and after resuming. A generation check is a momentary
 observation. A host must quiesce the writer and children before transferring or
 releasing authority, including when several host processes can act. The local
 Git primitive arbitrates concurrent claim updates. It does not fence arbitrary
 processes that bypass the host or already have direct filesystem access.
 
 The private bare Git store lives at `<git-common-dir>/workflow-claims.git`. The
-authority ID and canonical repository must match the host registration. The
+authority ID, host ID and canonical repository must match the host registration. The
 store keeps immutable Git blobs and direct refs updated with an exact expected-old
 object ID. A release leaves a marker with a fresh generation. A consumer Git
 push or mirror does not include objects or refs from this separate Git store.
@@ -42,8 +44,13 @@ Import `claims` and `records` from `tools/workflow` in the source checkout or
 `.agents/tools/workflow` in an installed consumer. Call the following from the
 trusted host process with the host's own registry and assignment lookup. The
 module provides an API for host adapters and does not launch tools or agents.
+Start a fresh `python3 -I -B` process at the verified consumer root to prevent
+shadow imports and unowned bytecode. In a source checkout replace the path
+below with `tools/workflow`.
 
 ```python
+import sys
+sys.path.insert(0, ".agents/tools/workflow")
 from claims import ClaimStore, Registration
 
 # Values come from the authenticated host and its operator-owned registration.

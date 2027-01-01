@@ -78,6 +78,7 @@ Native writes, their authorization checks and recovery belong to the host.
 
 A lead or authorized standalone author may send one optional challenge per
 Issue and revision to an assigned escalation reviewer in the current window.
+A lead transfer preserves this limit. Carry attempt history across windows.
 Only that reviewer can return the correlated result, and the escalation reviewer
 may exchange a result or ACK. Send `review_available=True`, the resolved `review_profile` name and the
 verified `effective_profile` pair only when the host has independently verified
@@ -87,8 +88,9 @@ model, automatically reassigning work, or launching another review. The result's
 `reviewer` is the authenticated reviewer session. A result may be `available`,
 `unavailable`, `inconclusive` or `stale`. Set `effective_profile` to the
 verified `model` and `effort` object, or null where the pair is unavailable.
-When submitting a claimed pair, the host passes the independently verified
-`(model, effort)` tuple to `receive`. The pair must also match the admission of the request. Record an explicit reason in evidence
+The host passes the independently verified `(model, effort)` tuple to
+`receive` whenever available. The result must report this pair and match the
+admission of the request. Record an explicit reason in evidence
 when a test or observation is unavailable, and distinguish observed evidence
 from proposed tests or expectations. A result for a prior revision yields
 `stale`. The lead must check relevance against the new revision explicitly
@@ -96,11 +98,15 @@ before reusing a finding. Technical challenge remains advisory.
 
 ## Executable example
 
-Run this Python example from the source root with `PYTHONPATH=tools/workflow`.
-In a consumer use `PYTHONPATH=.agents/tools/workflow`. The host observations
-and authenticated routes below are fixture inputs.
+Run the block with `python3 -I -B -` from the verified consumer root in a
+fresh process. Isolation prevents project modules from shadowing the runtime.
+Disabling bytecode keeps the managed directory clean. From the source root
+replace the path below with `tools/workflow`. The host observations and
+authenticated routes below are fixture inputs.
 
 ```python
+import sys
+sys.path.insert(0, ".agents/tools/workflow")
 from handoff import Replay, Route
 
 repo = "example/service"

@@ -43,7 +43,9 @@ Verify a substantive finding against the actual current revision before acting.
 
 The manual Python helper is `tools/workflow/reconcile.py` in the source checkout
 and `.agents/tools/workflow/reconcile.py` in an installed consumer. Use it from
-the trusted session with the runtime directory on the Python import path. The
+a fresh trusted `python3 -I -B` session at the verified consumer root. This
+avoids project module collisions and prevents unmanaged bytecode. For a source
+checkout use `tools/workflow` in the path insertion below. The
 host supplies the following functions through its native GitHub tools or
 authenticated `gh`.
 
@@ -90,6 +92,8 @@ With those host functions in the session, preview and read the exact reasons
 and label deltas before passing the authorized proposals to `reconcile`.
 
 ```python
+import sys
+sys.path.insert(0, ".agents/tools/workflow")
 from reconcile import preview, reconcile
 
 consumers = ["https://github.com/example/service/issues/24"]

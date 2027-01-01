@@ -1,6 +1,7 @@
 """Exercise coordinated delivery through a pinned consumer installation."""
 import json
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -28,6 +29,7 @@ class CoordinatedDeliveryTests(unittest.TestCase):
             revision = commit(source)
             run('setup', '--source', source, '--revision', revision, '--target', target,
                 '--repository', 'fixture/consumer', '--apply')
+            (target / 'handoff.py').write_text('raise RuntimeError("project shadow module")')
             commit(target)
             run('check', '--repo', target)
             command = [sys.executable, '-I', '-B', str(pathlib.Path(__file__).resolve()),
@@ -42,6 +44,16 @@ class CoordinatedDeliveryTests(unittest.TestCase):
             generation = invoke()
             self.assertTrue(generation)
             invoke(generation)
+            guide = (target / 'docs/workflow/agent-handoff.md').read_text()
+            sample = re.search(r'```python\n(.*?)\n```', guide, re.S).group(1)
+            subprocess.run([sys.executable, '-I', '-B', '-'], cwd=target, input=sample,
+                           text=True, check=True)
+            subprocess.run([sys.executable, '.agents/tools/workflow/workflow.py', 'check',
+                            '--repo', '.'], cwd=target, check=True, capture_output=True)
+            self.assertEqual(run('bootstrap', '--repo', target, '--source', source,
+                                 '--apply')['changes'], [])
+            self.assertEqual(run('setup', '--source', source, '--revision', revision, '--target',
+                                 target, '--repository', 'fixture/consumer')['changes'], [])
 
 
 def exercise(target, authority, generation=None):

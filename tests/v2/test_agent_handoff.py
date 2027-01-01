@@ -1,4 +1,5 @@
 import re
+import subprocess
 import sys
 import unittest
 from dataclasses import replace
@@ -57,7 +58,9 @@ class AgentHandoffTests(unittest.TestCase):
     def test_guide_example_uses_real_helper(self):
         guide = Path(__file__).resolve().parents[2] / 'docs/workflow/agent-handoff.md'
         example = re.search(r'```python\n(.*?)\n```', guide.read_text(), re.S).group(1)
-        exec(compile(example, str(guide), 'exec'), {})
+        source_example = example.replace('.agents/tools/workflow', 'tools/workflow')
+        subprocess.run([sys.executable, '-I', '-B', '-'], cwd=guide.parents[2],
+                       input=source_example, text=True, check=True)
 
     def test_busy_retries_admit_work_once_and_keep_conflict_history(self):
         replay = Replay(max_attempts=2, max_events=2)

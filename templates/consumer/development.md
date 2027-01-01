@@ -92,6 +92,13 @@ only tests reports results to the lead, who publishes them. A request to
 transfer the Issue goes to the coordinator. Follow the
 [delivery contract](contract.md) under Coordinated delivery.
 
+For all host imports, start a fresh `python3 -I -B` process at the verified
+consumer root. Before importing runtime modules, use `import sys` and
+`sys.path.insert(0, ".agents/tools/workflow")`. Isolation avoids project module
+collisions and `-B` prevents unowned bytecode. If a previous import created a
+cache, inspect and preserve unexpected files outside the managed directory
+before rechecking the installation. Never add them to the manifest.
+
 Hosts may import the installed runtime's `records` module for a read-only check.
 Build `Assignment(session, role, repository, issue, branch, worktree, revision,
 grants)` from trusted launch data with a positive Issue number, full commit
