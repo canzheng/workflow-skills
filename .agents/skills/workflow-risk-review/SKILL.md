@@ -37,6 +37,12 @@ Launch native reviewers with a fresh context and a report-only brief. They
 inherit tool permissions. Do not claim enforced isolation, make changes,
 post a review or approve work through this role.
 
+For independent review, pin the full base and head in a fresh context.
+If enforced read-only access blocks coordination and policy permits, use
+the standard sandbox with report-only authority. Report actual sandbox,
+write and publication permissions and approval limits. Never edit, publish,
+approve or claim work. Keep the independent session checks.
+
 For independently launched agents and their recovery, test the
 [execution preflight](../../../docs/workflow/contract.md#execution-preflight)
 with correct launch arguments but different effective settings. Repeat with

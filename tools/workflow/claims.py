@@ -349,11 +349,12 @@ class ClaimStore:
         return claim
 
     def require_worker(self, lead, worker, generation, *, grants):
-        """Revalidate an already authorized subordinate within a serialized writer run."""
+        """Revalidate a delegated edit or test worker at the lead's exact live generation."""
         owner = self._owner(lead)
         claim = self._writer_claim(owner, generation)
-        assignment = self._target(worker, 'edit', ('worker',))
-        if assignment != delegate(owner, session=worker, grants=grants):
+        delegated = delegate(owner, session=worker, grants=grants)
+        action = 'edit' if 'edit' in grants else 'test'
+        if action not in delegated.grants or self._target(worker, action, ('worker',)) != delegated:
             raise Invalid('Worker assignment exceeds live lead and subtask grants')
         return claim
 

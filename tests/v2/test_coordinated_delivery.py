@@ -77,7 +77,8 @@ def exercise(target, authority, generation=None):
     revision = git(target, 'rev-parse', 'HEAD').decode().strip()
     repository = 'fixture/consumer'
     binding = dict(repository=repository, issue=1, branch=branch, worktree=str(target), revision=revision)
-    lead = Assignment(session='lead', role='lead', grants=frozenset({'edit', 'delegate', 'escalate'}), **binding)
+    lead = Assignment(session='lead', role='lead',
+                      grants=frozenset({'edit', 'test', 'delegate', 'escalate'}), **binding)
     reviewer = Assignment(session='reviewer', role='escalation-reviewer', grants=frozenset({'challenge'}), **binding)
     worker_grants = frozenset({'edit'})
     worker = delegate(lead, session='worker', grants=worker_grants)
@@ -97,6 +98,18 @@ def exercise(target, authority, generation=None):
     claim = store.acquire(lead.session, expected=None).claim
     exercise_preflight(target, store, lead, claim.generation, recovery=False)
     assert store.require_worker(lead.session, worker.session, claim.generation, grants=worker_grants) == claim
+    tester = delegate(lead, session='tester', grants=frozenset({'test'}))
+    assignments[tester.session] = tester
+    assert store.require_worker(lead.session, tester.session, claim.generation, grants=tester.grants) == claim
+    assert git(target, 'rev-parse', 'HEAD').decode().strip() == tester.revision
+    independent = Assignment(session='fresh', role='reviewer', grants=frozenset({'review'}), **binding)
+    assignments[independent.session] = independent
+    assert store.review(independent.session) == independent
+    with unittest.TestCase().assertRaises(Invalid):
+        store.acquire(independent.session)
+    assert git(target, 'show', f'{independent.revision}:.workflow/config.json')
+    assert git(target, 'status', '--porcelain') == b''
+    assert store.require_writer(lead.session, claim.generation) == claim
 
     replay = Replay()
     artifact = 'https://github.com/fixture/consumer/pull/1'

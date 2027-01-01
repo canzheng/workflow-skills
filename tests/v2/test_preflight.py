@@ -53,6 +53,34 @@ class PreflightTests(unittest.TestCase):
         self.assertEqual(self.decide(expected=replace(self.expected, profile=None),
                                      observed=replace(self.observed, profile=None)).outcome, 'eligible')
 
+    def test_standard_sandbox_review_keeps_authority_and_session_checks(self):
+        reviewer = replace(self.assignment, session='fresh-review', role='reviewer',
+                           grants=frozenset({'review'}))
+        strict = replace(self.expected, assignment=reviewer, sandbox='read-only',
+                         capabilities=frozenset({'read-checkout', 'coordinate'}))
+        blocked = replace(self.probe, session=reviewer.session, status='blocked')
+        self.assert_held(expected=strict, observed=strict, probe=blocked, action='review')
+
+        fresh = replace(reviewer, session='standard-review')
+        standard = replace(strict, assignment=fresh, sandbox='standard')
+        actual = replace(standard, capabilities=standard.capabilities | {'write-checkout'})
+        probe = replace(blocked, session=fresh.session, status='confirmed', attempt='new-launch')
+        facts = dict(expected=standard, observed=actual, probe=probe, attempt=probe.attempt,
+                     action='review')
+        self.assertEqual(self.decide(**facts).outcome, 'eligible')
+        self.assert_held(**(facts | dict(expected=replace(standard, sandbox='read-only'))))
+        self.assert_held(**(facts | dict(probe=replace(probe, status='blocked'))))
+        self.assert_held(**(facts | dict(probe=blocked)))
+        self.assert_held(**(facts | dict(ownership_verified=False)))
+        stale = replace(actual, assignment=replace(fresh, revision='c' * 40))
+        self.assert_held(**(facts | dict(observed=stale)))
+        for action in ('edit', 'publish', 'approve', 'transfer', 'delegate'):
+            self.assert_held(**(facts | dict(action=action)))
+        resume = facts | dict(recovery=True, delivery='confirmed', attempt='resume',
+                              probe=replace(probe, attempt='resume'))
+        self.assertEqual(self.decide(**resume).outcome, 'reattach')
+        self.assert_held(**(resume | dict(observed=replace(actual, sandbox=None))))
+
     def test_escalation_reviewer_cannot_skip_required_pair(self):
         reviewer = replace(self.assignment, role='escalation-reviewer', grants=frozenset({'challenge'}))
         request = replace(self.expected, assignment=reviewer, profile=None)

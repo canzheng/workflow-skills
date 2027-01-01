@@ -99,7 +99,7 @@ or overlap. Never silently revert to standalone mode.
 | Coordinator | Verify prerequisites, dispatch, transfer ownership, reconcile shared phases and modifiers, resolve shared interfaces and assess integration evidence | Sole agent for those decisions. Route scope or grant changes to the user. Integration acceptance cannot waive review or authorize merge. |
 | Workstream lead | Answer for each assigned Issue's branch, tests, docs and PR evidence. Delegate bounded subtasks and request technical challenge when authorized | No self-assignment, reassignment, shared phase edits or self-approval. |
 | Implementation worker | Make assigned edits, test and supply PR evidence. Publish only with explicit write access and authorization | No further delegation, independent review of own work or change to ownership. |
-| Independent reviewer | Inspect the Ready PR at the specified revision and report findings under project policy | Independent of authors. No implementation edits or change of gates. Posting a review requires its own authorization. |
+| Independent reviewer | Inspect the Ready PR at the specified revision and report findings under project policy | Fresh context independent of authors. Report only. No edits, publication, approval or writer claim. |
 | Escalation reviewer | Challenge one assumption in fresh context, read-only, at the pinned revision | Advisory. No writing, reassignment, further escalation or approval. |
 | Human decision owner | Set scope, budget and delegation limits. Decide exceptions and grant separate merge or release authority | Only the user may expand scope, spend or permissions. |
 
@@ -214,9 +214,23 @@ Issue, checkout, branch and full revision. Reconcile live readiness for the
 proposed operation, verify the approved workflow source pin and managed assets,
 and inspect competing sessions, worktrees and outstanding effects. Confirm
 required host capabilities are available. Apply the existing claim procedure
-for writers. Bind workers to that exact parent and generation. Verify reviewer
-independence and read-only access without taking a claim. Start only an
-authorized, held session without actionable work.
+for writers. Bind workers to that exact parent and generation. A worker
+running only approved tests needs the test grant and no edit grant. Start
+the session held, without actionable work.
+
+For independent review, use a fresh context without author history and pin
+the full base and head revisions. Prefer enforced read-only access. If it
+blocks required coordination, the coordinator may select the standard
+sandbox within existing project policy. A known limitation needs no
+failed launch or extra approval. Use the normal preflight for the selected
+sandbox, including a working communication path. Hold if the project
+requires enforced read-only access and that setup cannot work.
+
+In either sandbox, inspect the pinned revisions and report only to the
+requester. Include the actual sandbox, effective write and publication
+permissions and approval restrictions in the report. Distinguish tool
+access from review authority. Never edit, publish, approve, delegate or
+take a writer claim. Recheck relevance if either revision changes.
 
 Before independent dispatch and on recovery, require the host to compare the
 following facts with the authorized assignment and project policy.
