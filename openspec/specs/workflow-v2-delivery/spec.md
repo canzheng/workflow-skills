@@ -243,6 +243,16 @@ communication probe. Standalone delivery SHALL remain usable without this gate.
 - **THEN** hold only affected work, preserve it and report a redacted reason and safe next step
 - **AND** launch settings, automatic approvals, probe success and ACKs confer no rights
 
+#### Scenario: Enforced read-only review blocks coordination
+- **WHEN** required communication fails under enforced read-only access and policy allows the standard sandbox
+- **THEN** a fresh independent reviewer may use the standard sandbox after normal preflight at the pinned base and head
+- **AND** report findings and actual permissions without editing, publishing, approving or taking a writer claim
+
+#### Scenario: Delegating tests without edits
+- **WHEN** a lead delegates only test execution
+- **THEN** validate the worker against the live lead claim, exact generation and scoped grants without requiring worker edit access
+- **AND** retain exclusive ownership with the lead and deny edits
+
 #### Scenario: An interrupted session returns
 - **WHEN** the coordinator recovers an assignment
 - **THEN** verify the exact prior session and assignment against current evidence before reattachment

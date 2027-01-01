@@ -80,7 +80,7 @@ agents without native local review use the explicit unavailability record.
 Solo delivery requires no changes. For coordinated work, keep local policy in
 project instructions outside the managed block. For example, specify that a
 contract review uses the project profile `interface-review`, with an explicit
-project-selected model and reasoning effort, a read-only session and a limit
+project-selected model and reasoning effort, a report-only brief and a limit
 of one challenge. Define required independent PR approvals separately. The
 host must confirm the effective settings. An unavailable profile must be
 reported, even if another setting is available.
@@ -156,7 +156,19 @@ Follow the [delivery contract](contract.md) under Coordinated delivery.
 | Profile | Requested scope | Required live evidence before dispatch |
 | --- | --- | --- |
 | Scoped writer | A worker may edit assigned test files and run the approved tests under the lead's current writer claim. It sends evidence to the lead. | The running worker has the assigned identity, role and exact checkout. The current writer claim and delegated scope match. Inspect the sandbox's write and command restrictions for the task and confirm that any required approvals reach the designated approver. Check the effective model and reasoning effort when project policy requires them. |
-| Read-only reviewer | An independent reviewer inspects the specified Ready PR revision and reports findings to the coordinator. The project selects a required review model and reasoning effort. | The running reviewer has an identity independent of the authors, can read the pinned checkout and approved PR evidence, and has the exact required model and effort. Inspect the sandbox and approval routing for read-only review. Limit the assignment to inspection and reporting to the coordinator. |
+| Report-only reviewer | A fresh independent context inspects the pinned Ready PR base and head. No edits, publication, approvals or writer claim. | Confirm independence, access to the pinned evidence, the actual sandbox and approval route, and any required model and effort. Report findings and effective permissions to the coordinator. |
+
+If enforced read-only access blocks coordination, use the standard sandbox
+where project policy permits. Select it explicitly for the fresh assignment
+and verify it against the live session. Keep the grant limited to `review`
+(or `challenge` for an escalation). For example, report "Standard sandbox,
+checkout writes available, publication requires approval. Report only.
+No changes or publication." Adapt the report to observed permissions.
+
+For a worker that only runs approved tests, delegate `test` alone and pass
+the same frozen grant set to `require_worker`. Check the lead's current
+claim and generation before running tests. Editing test files requires
+a separate edit grant.
 
 For either profile, run a bounded communication check from the actual runtime
 under the assignment's approved sandbox and approval policy. Use the intended
@@ -227,7 +239,7 @@ Call `preflight(expected, observed, ...)` with these keyword arguments.
   `authorized` needs current dispatch and task authorization, including parent
   grants and any separate review requirements. `ready` needs live reconciliation
   for that operation. `ownership_verified` needs the applicable writer or
-  read-only checks and no conflicting execution. `provenance_verified` needs
+  report-only reviewer checks and no conflicting execution. `provenance_verified` needs
   verified managed assets against the approved pin. Supply true only for
   independently established facts.
 - Generate a unique `attempt` per check. Bind it to both endpoints, the exact

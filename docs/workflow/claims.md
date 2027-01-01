@@ -181,7 +181,10 @@ limits its use to the approved files/actions, and registers the current
 `records.delegate` assignment. Verify it using
 `claims.require_worker(lead_session, worker_session, generation, grants=subtask_grants)`.
 Apply the same held startup and preflight before sending the subtask.
-A worker cannot acquire a separate writer.
+For a test-only assignment, pass `grants=frozenset({"test"})`. The lead
+must still own the current claim and have test and delegation rights. The
+worker may run the assigned tests without edit rights. Editing tests needs
+an explicit edit grant. A worker cannot acquire a separate writer.
 
 ## Revision changes for all leads
 
@@ -207,7 +210,7 @@ revoked grant gives no evidence that processes have stopped. If stop or preserva
 None of these operations switches branches, resets an index, removes untracked
 files or cleans a worktree.
 
-For independently launched read-only review, `claims.review(reviewer_session)` verifies the live role,
+For independently launched report-only review, `claims.review(reviewer_session)` verifies the live role,
 grant and pinned checkout without touching the claim store. Inspect the pinned
 revision read-only. Starting, finishing or timing out a review leaves the
 writer's claim in place. Review sessions cannot acquire, transfer, refresh or

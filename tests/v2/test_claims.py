@@ -421,6 +421,40 @@ class ClaimTests(unittest.TestCase):
         with self.assertRaises(Conflict):
             self.store.require_worker(self.a.session, worker.session, claim.generation, grants=grants)
 
+    def test_test_only_worker_needs_exact_live_delegation_and_generation(self):
+        lead = self.bind(self.a.session, 'lead', self.first, 'edit', 'delegate', 'test')
+        claim = self.store.acquire(lead.session).claim
+        grants = frozenset({'test'})
+        worker = delegate(lead, session='worker', grants=grants)
+        self.assignments[worker.session] = worker
+        self.assertEqual(self.store.require_worker(lead.session, worker.session, claim.generation,
+                                                  grants=grants), claim)
+
+        for requested in (frozenset(), frozenset({'evidence'}), frozenset({'edit'}), grants | {'edit'}):
+            with self.subTest(requested=requested), self.assertRaises(Invalid):
+                self.store.require_worker(lead.session, worker.session, claim.generation, grants=requested)
+        with self.assertRaises(Invalid):
+            self.store.require_writer(worker.session, claim.generation)
+        with self.assertRaises(Conflict):
+            self.store.require_worker(lead.session, worker.session, uuid.uuid4().hex, grants=grants)
+
+        for assignment in (replace(worker, issue=worker.issue + 1),
+                           replace(worker, grants=grants | {'edit'})):
+            with self.subTest(assignment=assignment), self.assertRaises(Invalid):
+                self.assignments[worker.session] = assignment
+                self.store.require_worker(lead.session, worker.session, claim.generation, grants=grants)
+        self.assignments[worker.session] = worker
+
+        for revoked in ('delegate', 'test'):
+            with self.subTest(revoked=revoked), self.assertRaises(Invalid):
+                self.assignments[lead.session] = replace(lead, grants=lead.grants - {revoked})
+                self.store.require_worker(lead.session, worker.session, claim.generation, grants=grants)
+        self.assignments[lead.session] = lead
+
+        self.store.release(lead.session, claim.generation, stopped=True, preserved=True)
+        with self.assertRaises(Conflict):
+            self.store.require_worker(lead.session, worker.session, claim.generation, grants=grants)
+
     def test_worker_cannot_mix_claim_and_delegation_from_different_issues(self):
         claim = self.store.acquire(self.a.session).claim
         self.assignments[self.b.session] = replace(self.b, issue=36)
