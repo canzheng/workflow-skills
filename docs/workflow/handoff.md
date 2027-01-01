@@ -37,3 +37,9 @@ For an initialized repository before its first commit, diagnostics report revisi
 branch and actual content digest with dirty:true. No commit is invented. Commit the
 reviewed adoption files and rerun before recording exact-commit verification; malformed
 Git references remain errors rather than an unborn-branch fallback.
+
+## Peer exchanges
+
+Use [coordinated agent handoffs](agent-handoff.md) with the exact targets
+above. PR_READY invites inspection and LANDED prompts a live check. Neither
+changes the Issue phase. Verify consequences before retrying after a restart.

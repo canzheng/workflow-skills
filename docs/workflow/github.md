@@ -61,3 +61,13 @@ only affected readiness. Available prerequisites require actual content/evidence
 One approved batch can have independent Ready groups and dependent backlog/blocked
 work. Candidate publication/approval does not dispatch implementation. PR references
 provide design→Issue→PR navigation without a second editable backlog or sync engine.
+
+## Reassessing downstream Issues
+
+After a merge, reopen or revert, follow [manual reconciliation](reconciliation.md).
+A notification can narrow the search. Rebuild the full authorized consumer set
+when recovering a missed notification or restarting. Include cross-repository
+prerequisites and disclose inaccessible scope. A label, review or ancestor
+commit alone cannot establish that accepted behavior is present. If evidence
+is uncertain, do not dispatch even if a Ready label remains. Phase edits are
+separate from the [exclusive claim](claims.md) required for coordinated edits.

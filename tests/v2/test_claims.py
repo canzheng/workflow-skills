@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -44,6 +45,10 @@ def contend(payload):
 
     class BarrierStore(ClaimStore):
         def _write(self, claim, old_oid):
+            if payload.get('crash_after_commit'):
+                if super()._write(claim, old_oid):
+                    os._exit(73)  # Ref committed, caller never received the response.
+                raise AssertionError('Expected a successful first acquisition')
             barrier.with_name('ready-' + payload['index']).touch()
             wait_for([barrier])
             return super()._write(claim, old_oid)
@@ -172,6 +177,23 @@ class ClaimTests(unittest.TestCase):
         self.assertFalse(restarted.acquire(self.a.session, expected=released.generation).changed)
         with self.assertRaises(Conflict):
             restarted.release(self.a.session, acquired.claim.generation, **stopped)
+
+    def test_process_crash_after_atomic_acquire_does_not_enable_second_launch(self):
+        payload = dict(registration=dict(asdict(self.registration), common_dir=str(self.registration.common_dir)),
+                       assignment=assignment_data(self.a), barrier=str(self.home / 'unused'),
+                       crash_after_commit=True)
+        result = subprocess.run([sys.executable, __file__, json.dumps(payload)], timeout=15)
+        self.assertEqual(result.returncode, 73)
+        recovered = self.open_store()
+        active = recovered.inspect(self.coordinator.session)
+        self.assertEqual(active.owner, self.a.session)
+        self.assertFalse(recovered.acquire(self.a.session).changed)
+        with self.assertRaises(Conflict):
+            recovered.acquire(self.b.session)
+        with self.assertRaises(Invalid):
+            recovered.transfer(self.coordinator.session, self.b.session, active.generation,
+                               stopped=False, preserved=True)
+        self.assertEqual(recovered.inspect(self.coordinator.session), active)
 
     def test_takeover_requires_exact_generation_and_explicit_stop_and_preservation(self):
         original = self.store.acquire(self.a.session).claim

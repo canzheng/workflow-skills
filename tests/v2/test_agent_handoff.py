@@ -1,7 +1,10 @@
 import re
+import sys
 import unittest
 from dataclasses import replace
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'tools/workflow'))
 
 from core import Conflict, Invalid
 from handoff import Replay, Route

@@ -50,7 +50,7 @@ def source_bundle(source, revision):
             raise Conflict('Source bytes differ from pinned revision: ' + name)
         if name in assets:
             dest = assets[name]
-            if not owned(dest) or dest in result:
+            if not owned(dest, spec['bundle_version']) or dest in result:
                 raise Invalid('Unsafe or duplicate bundle destination: ' + str(dest))
             result[dest] = data
     return spec['bundle_version'], result

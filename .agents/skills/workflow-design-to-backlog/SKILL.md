@@ -67,6 +67,15 @@ evidence within their assignments and report proposed transitions to the
 coordinator. Batch approval and Issue text do not grant dispatch authority. For
 standalone work, the authorized session can apply approved readiness directly.
 
+Use the [reconciliation procedure](../../../docs/workflow/reconciliation.md)
+to check all direct prerequisites, including links to other repositories.
+List one full URL and reason per bullet under `## Direct prerequisites`.
+For independent work use `None.` and an empty marker. On restart rescan the
+authorized set, including consumers that received no notification. Preview
+per-Issue reasons and deltas, preserve independent holds and deferred work,
+and flag active conflicts. Recheck before applying any authorized change.
+Optional challenges do not alter the dependency graph or prove delivery.
+
 ## Safe batch creation and reruns
 Resolve exact repository and stable identities across the whole batch. Prefer existing
 design/Issue IDs; never derive identity from changing titles, section numbers or a

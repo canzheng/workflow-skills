@@ -158,7 +158,7 @@ def check(root, args):
             raise Invalid('Invalid source bundle schema')
         destinations = set()
         for source, dest in spec['assets'].items():
-            if not owned(dest) or dest in destinations:
+            if not owned(dest, spec['bundle_version']) or dest in destinations:
                 raise Invalid('Unsafe or duplicate bundle destination')
             destinations.add(dest)
             if not safe(root, source).is_file():

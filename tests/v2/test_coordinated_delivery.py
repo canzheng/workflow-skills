@@ -1,0 +1,203 @@
+"""Exercise coordinated delivery through a pinned consumer installation."""
+import json
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from uuid import uuid4
+
+
+class CoordinatedDeliveryTests(unittest.TestCase):
+    def test_pinned_consumer_replays_advisories_and_reconciles_live_evidence(self):
+        from test_setup import ROOT, commit, init, run
+
+        with tempfile.TemporaryDirectory() as directory:
+            base = pathlib.Path(directory).resolve()
+            source = base / 'source'
+            target = base / 'consumer'
+            init(source)
+            init(target)
+            bundle = '.workflow/bundle.json'
+            manifest = json.loads((ROOT / bundle).read_text())
+            for path in (bundle, *manifest['assets']):
+                destination = source / path
+                destination.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(ROOT / path, destination)
+            revision = commit(source)
+            run('setup', '--source', source, '--revision', revision, '--target', target,
+                '--repository', 'fixture/consumer', '--apply')
+            commit(target)
+            run('check', '--repo', target)
+            command = [sys.executable, '-I', '-B', str(pathlib.Path(__file__).resolve()),
+                       str(target), uuid4().hex]
+
+            def invoke(*args):
+                result = subprocess.run(command + list(args), cwd=target, capture_output=True,
+                                        text=True, timeout=30)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                return result.stdout.strip()
+
+            generation = invoke()
+            self.assertTrue(generation)
+            invoke(generation)
+
+
+def exercise(target, authority, generation=None):
+    runtime = target / '.agents/tools/workflow'
+    sys.path.insert(0, str(runtime))
+    from claims import ClaimStore, Registration
+    from core import Invalid, git
+    from handoff import Replay, Route
+    from records import Assignment, delegate
+
+    branch = git(target, 'symbolic-ref', '--short', 'HEAD').decode().strip()
+    revision = git(target, 'rev-parse', 'HEAD').decode().strip()
+    repository = 'fixture/consumer'
+    binding = dict(repository=repository, issue=1, branch=branch, worktree=str(target), revision=revision)
+    lead = Assignment(session='lead', role='lead', grants=frozenset({'edit', 'delegate', 'escalate'}), **binding)
+    reviewer = Assignment(session='reviewer', role='escalation-reviewer', grants=frozenset({'challenge'}), **binding)
+    worker_grants = frozenset({'edit'})
+    worker = delegate(lead, session='worker', grants=worker_grants)
+    assignments = {actor.session: actor for actor in (lead, worker, reviewer)}
+    registration = Registration(repository, 'test-host', target / '.git', authority)
+
+    store = ClaimStore(registration, host_id='test-host', live_assignment=assignments.get)
+    if generation is not None:
+        assert store.require_writer(lead.session, generation).generation == generation
+        worker_claim = store.require_worker(lead.session, worker.session, generation, grants=worker_grants)
+        assert worker_claim.generation == generation
+        return
+
+    store.provision()
+    claim = store.acquire(lead.session, expected=None).claim
+    assert store.require_worker(lead.session, worker.session, claim.generation, grants=worker_grants) == claim
+
+    replay = Replay()
+    artifact = 'https://github.com/fixture/consumer/pull/1'
+    request_route = Route(lead.session, reviewer.session, repository, 1, revision,
+                          frozenset({'ESCALATION_REQUEST'}), 'lead', 'escalation-reviewer')
+    result_route = Route(reviewer.session, lead.session, repository, 1, revision,
+                         frozenset({'ESCALATION_RESULT'}), 'escalation-reviewer', 'lead')
+    request = dict(version=1, event_id='request-1', sender=lead.session, recipient=reviewer.session,
+                   repository=repository, issue=1, type='ESCALATION_REQUEST', revision=revision,
+                   requested_action='challenge_assumption',
+                   evidence=dict(risk='Producer revision may be stale', question='Does delivery remain current?',
+                                 links=[artifact], profile='advisory', limits='Read-only, one response'))
+    review_result = dict(version=1, event_id='result-1', sender=reviewer.session, recipient=lead.session,
+                         repository=repository, issue=1, type='ESCALATION_RESULT', revision=revision,
+                         correlation_id=request['event_id'], requested_action='consider_findings',
+                         evidence=dict(reviewer=reviewer.session, status='available',
+                                       effective_profile=dict(model='test-model', effort='high'),
+                                       counterexample='None observed', test='Compare revisions',
+                                       observed='Revision matched during review',
+                                       proposed='Repeat after a change', uncertainty='Later revisions unverified'))
+    review_profile = ('test-model', 'high')
+    admission = dict(artifact_access=True, review_available=True,
+                     review_profile='advisory', effective_profile=review_profile)
+    assert replay.receive(request, request_route, **admission) == 'received'
+    store.review(reviewer.session)
+    check = unittest.TestCase()
+    with check.assertRaises(Invalid):
+        store.acquire(reviewer.session, expected=claim.generation)
+    with check.assertRaises(Invalid):
+        store.transfer(reviewer.session, worker.session, claim.generation, stopped=True, preserved=True)
+    assert replay.receive(request, request_route, **admission) == 'duplicate'
+
+    # The host drops the reviewer's session after the timeout.
+    del assignments[reviewer.session]
+    with check.assertRaises(Invalid):
+        store.review(reviewer.session)
+    assert store.require_writer(lead.session, claim.generation) == claim
+    assignments[reviewer.session] = reviewer
+    assert replay.receive(review_result, result_route, effective_profile=review_profile) == 'available'
+    assert store.require_writer(lead.session, claim.generation) == claim
+    exercise_reconciliation(lead, artifact, replay, result_route, review_result)
+    assert store.require_writer(lead.session, claim.generation) == claim
+    print(claim.generation)
+
+
+def exercise_reconciliation(lead, artifact, replay, result_route, review_result):
+    from dataclasses import replace
+
+    from reconcile import Delivery, Issue, PhaseGrant, Readiness, Target, preview, reconcile
+
+    repository = lead.repository
+    prefix = f'https://github.com/{repository}/issues/'
+    producer, eligible, fan_in, deferred, unauthorized = [prefix + str(n) for n in range(1, 6)]
+    independent = 'https://github.com/fixture/other/issues/1'
+    consumers = (eligible, fan_in, deferred, unauthorized)
+    blocked = frozenset({'wf:backlog', 'wf:blocked', 'team-owned'})
+    ready = frozenset({'wf:ready', 'team-owned'})
+
+    def issue(url, *requires, labels=blocked, state='open', reason=None):
+        body = f'<!-- workflow-requires: {json.dumps(requires)} -->\n\n## Dependencies\n'
+        body += '\n'.join(f'- {dependency} supplies required behavior' for dependency in requires)
+        return Issue(url, body, state, reason, labels)
+
+    issues = {
+        producer: issue(producer, labels=frozenset({'wf:done'}), state='closed', reason='completed'),
+        independent: issue(independent, labels=frozenset({'wf:ready'})),
+        eligible: issue(eligible, producer),
+        fan_in: issue(fan_in, producer, independent),
+        deferred: issue(deferred, producer, labels=frozenset({'wf:backlog', 'wf:deferred'})),
+        unauthorized: issue(unauthorized, producer),
+    }
+    initial = {url: issues[url].labels for url in consumers}
+    target = Target(repository, 'main', lead.revision)
+    delivery = None
+    edits = []
+
+    def edit_labels(url, *, add, remove):
+        edits.append(url)
+        issues[url] = replace(issues[url], labels=(issues[url].labels | add) - remove)
+
+    coordinator = replace(lead, session='coordinator', role='coordinator', issue=2, grants=frozenset({'phase'}))
+    grant = PhaseGrant(coordinator, coordinator.session, coordinator.branch, coordinator.worktree, coordinator.revision)
+    reads = dict(read_issue=issues.__getitem__,
+                 read_target=lambda consumer, prerequisite: target,
+                 read_delivery=lambda consumer, prerequisite, live_target: delivery,
+                 read_readiness=lambda consumer: Readiness(batch_eligible=True, may_clear_blocked=True))
+
+    def run():
+        return reconcile(consumers, approved=preview(consumers, **reads), **reads,
+                         read_grant=lambda url: grant if url == eligible else None, edit_labels=edit_labels)
+
+    # Completed closure plus a favorable result leaves the producer unverified.
+    run()
+    assert {url: issues[url].labels for url in consumers} == initial
+    assert edits == []
+
+    # The manual coordinator run discovers acceptance without a delivery notification.
+    delivery = Delivery(producer, artifact, lead.revision, target, base_branch='main', merged=True,
+                        merge_reachable=True, acceptance_verified=True, retained_content_verified=True)
+    results = run()
+    assert [result.proposal.consumer for result in results if result.outcome == 'applied'] == [eligible]
+    assert results[-1].outcome.startswith('held:')
+    assert {url: issues[url].labels for url in consumers} == {**initial, eligible: ready}
+    assert set(edits) == {eligible}
+    edits.clear()
+    run()
+    assert edits == []
+
+    # A changed target makes old evidence stale. Replay cannot clear the resulting hold.
+    target = replace(target, revision='e' * 40)
+    new_route = replace(result_route, revision=target.revision)
+    assert replay.receive(review_result, new_route, effective_profile=('test-model', 'high')) == 'duplicate'
+    results = run()
+    assert any('does not cover live intended target' in reason for reason in results[0].proposal.reasons)
+    assert issues[eligible].labels == ready
+    assert edits == []
+
+    delivery = replace(delivery, target=target, retained_content_verified=False)
+    run()
+    assert {url: issues[url].labels for url in consumers} == initial
+    assert set(edits) == {eligible}
+    edits.clear()
+    run()
+    assert edits == []
+
+
+if __name__ == '__main__':
+    exercise(pathlib.Path(sys.argv[1]), *sys.argv[2:])

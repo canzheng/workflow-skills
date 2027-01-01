@@ -26,6 +26,10 @@ If an optional independent reasoning review was requested, record the question,
 full revision, evidence, reviewer identity, effective profile or unavailability,
 reviewer findings, disposition and residual uncertainty.
 
+For downstream consumers identify the intended target, accepted behavior and
+repeatable content checks. Record consequential handoff decisions and any
+stale findings that required reassessment.
+
 ## Documentation
 
 Updated paths and purpose, or a reasoned no-impact statement. Reassess final diff.

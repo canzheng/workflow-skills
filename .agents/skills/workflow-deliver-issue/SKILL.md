@@ -37,6 +37,21 @@ interface conflicts to the coordinator and scope or authority changes to the use
 The coordinator decides cross-workstream integration acceptance, subject to the
 required independent review and any separate merge authorization.
 
+Before coordinated edits, follow the [claim procedure](../../../docs/workflow/claims.md).
+Confirm a common registered authority for all writers. Revalidate the winning
+generation and checkout before writing. Serialize delegated edits under that
+owner. On restart inspect the claim, active sessions, local changes and GitHub.
+Refuse duplicate launches. Preserve dirty work and verify cessation of prior
+writes before release or explicit takeover.
+
+Use [correlated handoffs](../../../docs/workflow/agent-handoff.md) for peer
+questions, drafts, blockers and revision-bound evidence. Authenticate endpoints
+outside the payload. Acknowledge receipt once and check actual effects before
+retry. Keep consequential decisions on the affected Issue or PR. A LANDED
+report triggers [reconciliation](../../../docs/workflow/reconciliation.md)
+by the coordinator. Recheck live prerequisites and grants before dispatch,
+including after missed notifications. No report or review authorizes delivery.
+
 ## Implementation and review
 
 Inspect competing execution and record branch/session ownership when remote access

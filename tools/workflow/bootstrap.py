@@ -2,7 +2,7 @@
 import pathlib
 import tempfile
 
-from core import (Conflict, REQUIRED_ASSETS, block, dependency_policy, digest, git,
+from core import (COORDINATION_DOCS, Conflict, block, dependency_policy, digest, git,
                   manifest, repository, safe, shared, dependency, required_assets, read_regular,
                   host_assets, skill_roots)
 from setup import source_bundle, transaction
@@ -42,6 +42,9 @@ def bootstrap(args):
         skills = {name: digest(data) for name, data in assets.items() if dependency(name, m)}
         if version != m['bundle_version'] or skills != expected:
             raise Conflict('Pinned source skill bytes differ from provenance hashes')
+        for name in COORDINATION_DOCS & assets.keys():
+            if digest(assets[name]) != m['files'].get(name):
+                raise Conflict('Pinned coordination guide differs from provenance: ' + name)
         return {name: assets[name] for name in missing}
 
     if args.source:

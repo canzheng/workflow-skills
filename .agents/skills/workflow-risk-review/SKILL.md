@@ -53,3 +53,11 @@ coordinator or, for standalone work, to the user. Refer requests for additional
 authority, scope or spend to the user. Keep the affected decision pending while
 unrelated authorized work continues. Avoid repeated escalation or self-approval.
 Required independent PR review and human approvals still apply.
+
+Follow the [handoff contract](../../../docs/workflow/agent-handoff.md) for
+ESCALATION_REQUEST and ESCALATION_RESULT. Check the exact reviewed revision
+and distinguish observed evidence from a proposed test. A late result requires
+an explicit relevance check. Verify any reported prerequisite failure on the
+current target. A reviewer has no [writer claim](../../../docs/workflow/claims.md)
+and cannot acquire, refresh, release or transfer one through review. A timeout
+changes neither ownership nor phase.

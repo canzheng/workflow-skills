@@ -123,6 +123,7 @@ class ClaimStore:
             with tempfile.TemporaryDirectory(prefix='workflow-claims-', dir=self.common_dir) as staging:
                 private = pathlib.Path(staging) / _STORE
                 _git('init', '--bare', '--template=', '--object-format=sha1', str(private))
+                private.chmod(0o700)
                 _git('--git-dir', str(private), 'config', '--local', 'workflow.authority', self.authority_id)
                 _git('--git-dir', str(private), 'config', '--local', 'workflow.repository', self.repository)
                 os.rename(private, self.path)

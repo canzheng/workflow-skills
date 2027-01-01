@@ -39,3 +39,13 @@ the lead. The coordinator resolves effects on Issue 18 before changing shared
 phases. Neither a passing test nor a request from a peer assigns Issue 18.
 See [launch and review policy](development.md#launch-and-review-policy) and
 [recovery](operations.md#coordination-and-recovery).
+
+For example, when Issue 12 lands, the coordinator checks both 18 and 19.
+If 18 also needs an unmerged upstream fix, it stays blocked. An approved 19
+with no outstanding requirements can become Ready. Starting it still requires
+execution authority and an exclusive writer. A reviewer can inspect 19's
+pinned revision without taking ownership.
+
+- [Reconcile dependencies](reconciliation.md) on demand or after a missed event.
+- [Claim and recover an assignment](claims.md) on one registered host.
+- [Exchange evidence](agent-handoff.md) through the available host transport.
