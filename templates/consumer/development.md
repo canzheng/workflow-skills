@@ -90,7 +90,7 @@ Issue URL, branch, worktree, full SHA, task, file limits, grants and budget.
 Bind a reviewer independently from the author. For example, a worker assigned
 only tests reports results to the lead, who publishes them. A request to
 transfer the Issue goes to the coordinator. Follow the
-[authority matrix](contract.md#coordinated-delivery).
+[delivery contract](contract.md) under Coordinated delivery.
 
 Hosts may import the installed runtime's `records` module for a read-only check.
 Build `Assignment(session, role, repository, issue, branch, worktree, revision,

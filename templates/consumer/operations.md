@@ -479,4 +479,4 @@ If a requested review profile cannot be verified, report it unavailable and
 record the impact on the PR. Send unresolved shared decisions to the coordinator
 and requests for more authority or spend to the user. Never substitute a profile,
 treat a technical result as approval or retry recursively. See the
-[authority matrix](contract.md#coordinated-delivery).
+[delivery contract](contract.md) under Coordinated delivery.
