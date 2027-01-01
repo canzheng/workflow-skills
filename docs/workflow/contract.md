@@ -86,8 +86,8 @@ the assigned Issue, maintain its labels and prepare a PR without configuring
 roles, profiles or extra sessions. All existing approval gates still apply.
 
 For coordinated work the human decision owner designates one coordinator.
-At launch the trusted host binds each distinct session to a role, accountable
-lead, canonical repository and Issue, branch, worktree, full revision, allowed
+The coordinator binds each assignment to a role, accountable lead, canonical
+repository and Issue, branch, worktree, full revision, allowed
 files/actions and limits on access and spend. Identify the human from the
 trusted assignment. Verify the binding against live ownership and the actual
 checkout before acting and after restart, transfer or revision change. Refresh
@@ -97,7 +97,7 @@ or overlap. Never silently revert to standalone mode.
 | Role | Decisions and evidence | Boundary |
 | --- | --- | --- |
 | Coordinator | Verify prerequisites, dispatch, transfer ownership, reconcile shared phases and modifiers, resolve shared interfaces and assess integration evidence | Sole agent for those decisions. Route scope or grant changes to the user. Integration acceptance cannot waive review or authorize merge. |
-| Workstream lead | Answer for one assignment's branch, tests, docs and PR evidence. Delegate bounded subtasks and request technical challenge when authorized | No new Issue, reassignment, shared phase edits or self-approval. |
+| Workstream lead | Answer for each assigned Issue's branch, tests, docs and PR evidence. Delegate bounded subtasks and request technical challenge when authorized | No self-assignment, reassignment, shared phase edits or self-approval. |
 | Implementation worker | Make assigned edits, test and supply PR evidence. Publish only with explicit write access and authorization | No further delegation, independent review of own work or change to ownership. |
 | Independent reviewer | Inspect the Ready PR at the specified revision and report findings under project policy | Independent of authors. No implementation edits or change of gates. Posting a review requires its own authorization. |
 | Escalation reviewer | Challenge one assumption in fresh context, read-only, at the pinned revision | Advisory. No writing, reassignment, further escalation or approval. |
@@ -122,6 +122,60 @@ including the Ready PR transition. The existing native closure/reopen Action
 retains its bounded label projection. Readiness, execution, independent review,
 integration acceptance and merge each require their own evidence and authority.
 
+### Manual coordination and native delegation
+
+A human may start the coordinator directly and designate it in the trusted
+conversation. The coordinator checks the user's scope, live Issues, current
+checkout and pinned workflow, then uses the harness's built-in launch,
+message, status and wait controls. The launcher is whoever invokes those
+controls, including a lead spawning a child. It gains no extra authority.
+No parent session, external supervisor or service is required to start the
+coordinator.
+
+Give **each coordinated Issue its own Git worktree and branch**. Associate a
+separate assignment, readiness decision, claim generation and handoff with
+each Issue. The coordinator may start one lead per Issue, reuse one lead for
+a workstream or appoint a native subagent as lead. A session can hold several
+claims. Look up the exact repository, Issue and handle together. Never select
+an Issue from the lead's current directory or most recent conversation.
+Authorize each Issue separately. One blocked or transferred Issue leaves the
+other assignments intact unless their own safety depends on it.
+
+| Execution boundary | Checks before actionable work |
+| --- | --- |
+| Independently launched session, including a separate worker or reviewer | Apply the full [execution preflight](#execution-preflight) at launch and recovery. A shared login, inherited settings or a familiar role cannot waive it. |
+| Native lead controlled by the coordinator | Start held, bind the returned handle, obtain or verify the Issue claim, then confirm the exact target before sending the task. Reuse an existing lead through a new Issue binding without starting another session. |
+| Native worker controlled by a lead | Check the lead's delegation grant, live claim and task scope. Bind the child to one parent, launch attempt, Issue, generation, action, permitted files and revision. The lead retains ownership and serializes edits within that claim. |
+| Native reviewer | Start a fresh context without the author's conversation or previous implementation role. Supply a neutral brief, exact base and head, evidence, question and limits. Require a report only. Never edit, publish, approve, delegate, transfer or take a claim. |
+
+A native child uses the parent's built-in controls and inherits the harness's
+tool access, approval policy and sandbox. The workflow narrows permitted
+actions by instruction. It requires no separate sandbox, independent session
+probe or additional communication service. A fresh context separates reasoning
+history. It cannot remove filesystem access or establish formal approval.
+Independently required reviewer eligibility, model and effort, and project
+gates still apply. Treat a separately launched agent as independent even
+when a launcher calls it a child.
+
+The coordinator can verify dispatch authority, live eligibility, Git state,
+claims and returned evidence. The direct launcher can verify the chosen
+context mode, returned handle, status, replies and controls the harness
+actually exposes. Record requested settings separately from observed ones.
+Confirm the real checkout for every action, especially with inherited working
+directories. A child checks the target before touching files. Verify the
+resulting diff, tests and native records before accepting a report. If a
+required observation is unavailable, hold that operation. Never infer a
+specific effective profile, hard isolation or process exit from launch success.
+
+On interruption, inspect each binding and any children through the original
+launcher. Reconcile pending effects before continuing. For native work retain
+the original handle, launch attempt and claim generation. Recheck the parent
+and actual Git target. A stale or missing binding cannot be renewed by a
+message. Preserve dirty work and hold uncertain writes. Use built-in wait or
+stop controls and confirm cessation of outstanding operations before takeover.
+If the harness cannot establish that fact, keep the claim held and involve the
+operator. No stronger supervision is assumed for cooperating participants.
+
 ### Coordinated execution
 
 1. **Reconcile.** At startup, after upstream changes or when a notification
@@ -136,7 +190,7 @@ integration acceptance and merge each require their own evidence and authority.
 2. **Claim.** Before coordinated edits follow [exclusive claims](claims.md).
    Support one trusted host and registered Git common directory on local
    storage, including linked worktrees. Refuse uncertain ownership, separate
-   clones or independent hosts. Launch only the winning writer. A retry that
+   clones or independent hosts. Only the winning writer may start work. A retry that
    finds the existing assignment cannot launch it again. Revalidate the
    generation before writes. Preserve dirty work and confirm all outstanding
    writes and child processes have stopped before release or authorized
@@ -154,7 +208,7 @@ reconstruct ownership, grants or the status of an outstanding write.
 
 ### Execution preflight
 
-Before starting a coordinated session, the coordinator checks current dispatch
+Before starting an independently launched session, check current dispatch
 authority and the proposed role, grants, limits, assignment generation, repository,
 Issue, checkout, branch and full revision. Reconcile live readiness for the
 proposed operation, verify the approved workflow source pin and managed assets,
@@ -164,7 +218,7 @@ for writers. Bind workers to that exact parent and generation. Verify reviewer
 independence and read-only access without taking a claim. Start only an
 authorized, held session without actionable work.
 
-Before dispatch, and again on recovery, require the trusted host to compare the
+Before independent dispatch and on recovery, require the host to compare the
 following facts with the authorized assignment and project policy.
 
 - Observe the actual running session identity, role, current grants and limits,

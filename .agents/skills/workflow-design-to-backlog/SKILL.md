@@ -60,7 +60,8 @@ an implementation branch/PR, or edit application code unless the user separately
 asked to execute that scope. An already authorized batch needs no repeat approval.
 
 For [coordinated delivery](../../../docs/workflow/contract.md#coordinated-delivery),
-use the role granted by trusted launch authorization. Only the coordinator applies
+use the role granted by trusted launch authorization. Each Issue keeps its own worktree,
+claim and readiness decision, even under a shared workstream lead. Only the coordinator applies
 shared phase labels, including readiness, blocked/deferred status and recovery
 after a partial write. Other sessions can prepare candidates or verify prerequisite
 evidence within their assignments and report proposed transitions to the

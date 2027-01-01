@@ -44,7 +44,22 @@ owner. On restart inspect the claim, active sessions, local changes and GitHub.
 Refuse duplicate launches. Preserve dirty work and verify cessation of prior
 writes before release or explicit takeover.
 
-Before starting or recovering a coordinated session, follow
+A human may start the coordinator directly. See
+[manual coordination](../../../docs/workflow/contract.md#manual-coordination-and-native-delegation).
+Prepare one dedicated Git worktree, branch, claim and handoff per Issue.
+Reuse a lead across a workstream or launch a native lead per Issue. Bind
+each returned handle and explicit target separately. Only the coordinator
+can assign a lead. Use the winning generation before dispatching edits.
+
+A lead may spawn native children under that Issue's claim. Check the live
+parent, handle, launch attempt, paths, action and generation. Verify the
+actual checkout even when children inherit the launcher's working directory.
+Serialize edits per claim. Native reviewers start fresh and report only.
+Inherited tool permissions do not authorize edits or approval. Use the
+launcher's built-in status, wait and interruption controls. Reconcile
+uncertain effects before any retry, release or takeover.
+
+Before starting or recovering an independently launched session, follow
 [execution preflight](../../../docs/workflow/contract.md#execution-preflight).
 Reconcile live readiness, grants, assignment generation, provenance and competing
 execution. Hold actionable work until the host verifies the actual running
