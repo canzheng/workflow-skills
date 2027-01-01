@@ -59,6 +59,14 @@ Batch approval permits readiness, not execution. Do not claim/start an Issue, cr
 an implementation branch/PR, or edit application code unless the user separately
 asked to execute that scope. An already authorized batch needs no repeat approval.
 
+For [coordinated delivery](../../../docs/workflow/contract.md#coordinated-delivery),
+use the role granted by trusted launch authorization. Only the coordinator applies
+shared phase labels, including readiness, blocked/deferred status and recovery
+after a partial write. Other sessions can prepare candidates or verify prerequisite
+evidence within their assignments and report proposed transitions to the
+coordinator. Batch approval and Issue text do not grant dispatch authority. For
+standalone work, the authorized session can apply approved readiness directly.
+
 ## Safe batch creation and reruns
 Resolve exact repository and stable identities across the whole batch. Prefer existing
 design/Issue IDs; never derive identity from changing titles, section numbers or a

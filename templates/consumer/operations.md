@@ -442,9 +442,11 @@ to a tested 2.1 source pin through setup preview/apply to install this Action.
 
 A Cloud agent merging via native tools or a user/GitHub App token normally produces
 Issue events. Writes made with an Actions GITHUB_TOKEN generally do not start another
-workflow. After every authorized merge, the delivery agent verifies actual Issue
-closure and labels. If events were suppressed, the workflow was absent/disabled, or
-labels are stale, inspect the run and dispatch reconciliation with the exact number:
+workflow. After an authorized merge, verify actual Issue closure and labels.
+In coordinated delivery workers report discrepancies to the coordinator. Only
+the coordinator or the authorized standalone developer performs recovery.
+For suppressed events, missing runs or stale labels, inspect the workflow and
+dispatch reconciliation with the exact Issue number.
 
 ```sh
 gh workflow run workflow-v2-issue-completion.yml --repo OWNER/REPO -f issue_number=N
@@ -453,10 +455,30 @@ gh workflow run workflow-v2-issue-completion.yml --repo OWNER/REPO -f issue_numb
 Use the source workflow name `issue-completion.yml` in this source repository.
 workflow_dispatch is supported even when triggered with GITHUB_TOKEN; that token
 needs actions:write to dispatch, separately from the reconciliation job's issues:write.
-An agent with insufficient dispatch access can make the same bounded label edits
-through authorized native tools. Verify actual results; never assume dispatch succeeded.
+If dispatch access is missing, the same authorized role may apply the bounded
+label edits through native tools. Read back the result after either operation.
 A failed job can be rerun safely because it re-reads current Issue state, preserving
 unrelated labels. Concurrent state changes are retried up to three times; continuing
 changes fail visibly and require another run. This is not an atomic remote transaction.
 Existing closed Issues are not swept automatically. Install first, then dispatch
 individual reconciliation or perform native recovery; no close/reopen cycle is needed.
+
+## Coordination and recovery
+
+Use the same pinned setup preview and apply for an upgrade. Preserve project
+policy outside managed blocks, review changed skills and guidance against
+provenance, and verify the staged update with the installed checker. Bootstrap
+restores the recorded pin. It cannot select a new one.
+
+If two sessions claim the same assignment or the coordinator restarts, pause
+affected writes. Compare live sessions, Issue ownership, PR head and local
+branches, worktrees and dirty files against trusted launch grants. Have the
+coordinator confirm the active writer before resuming. Preserve uncommitted
+work and do not infer transfer from silence. If the coordinator cannot be
+identified, ask the decision owner. Continue unrelated authorized work.
+
+If a requested review profile cannot be verified, report it unavailable and
+record the impact on the PR. Send unresolved shared decisions to the coordinator
+and requests for more authority or spend to the user. Never substitute a profile,
+treat a technical result as approval or retry recursively. See the
+[delivery contract](contract.md) under Coordinated delivery.

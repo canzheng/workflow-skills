@@ -46,3 +46,12 @@ default/error/setup explanation and a checked example. The PR indexes actual
 acceptance evidence and lists pending review/integration; a local pass is not
 completed delivery. See the primary-author fixture record in
 [skill evaluations](../validation/skill-evaluations.md).
+
+## Coordinated sessions
+
+Keep the same three skills. Use the [authority matrix](contract.md#coordinated-delivery)
+and [launch example](../../templates/consumer/README.md#optional-coordinated-delivery)
+when the user explicitly delegates coordination. The host binds roles and enforces
+access. The coordinator handles dispatch, transfers, integration decisions and
+shared workflow phases. The lead owns implementation evidence, including any
+bounded read-only challenge. A user can still deliver a single Issue directly.

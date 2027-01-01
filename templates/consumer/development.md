@@ -74,3 +74,46 @@ native `code-review` skill only in a mode that reports locally without posting
 comments, applying fixes or changing the issue checkout. Verify the selected
 tool's behavior and availability in the issue worktree before running it. Other
 agents without native local review use the explicit unavailability record.
+
+## Launch and review policy
+
+Solo delivery requires no changes. For coordinated work, keep local policy in
+project instructions outside the managed block. For example, specify that a
+contract review uses the project profile `interface-review`, with an explicit
+project-selected model and reasoning effort, a read-only session and a limit
+of one challenge. Define required independent PR approvals separately. The
+host must confirm the effective settings. An unavailable profile must be
+reported, even if another setting is available.
+
+Launch each session with a unique identity, role, accountable lead, approved
+Issue URL, branch, worktree, full SHA, task, file limits, grants and budget.
+Bind a reviewer independently from the author. For example, a worker assigned
+only tests reports results to the lead, who publishes them. A request to
+transfer the Issue goes to the coordinator. Follow the
+[delivery contract](contract.md) under Coordinated delivery.
+
+Hosts may import the installed runtime's `records` module for a read-only check.
+Build `Assignment(session, role, repository, issue, branch, worktree, revision,
+grants)` from trusted launch data with a positive Issue number, full commit
+SHA and a frozen set of granted actions. Pass the live session and the same
+target fields as keywords to `permits(assignment, action, ...)`. For a verified
+lead with `delegate`, use `delegate(lead, session=child_id, grants=allowed)` to
+narrow the same assignment. Never construct a child from role defaults.
+The host must separately verify identity, currency, file limits, independence,
+exclusive access and project gates. The helper cannot enforce credentials.
+
+| Role key | Possible actions within grants |
+| --- | --- |
+| coordinator | dispatch, transfer, phase, integrate |
+| lead | edit, test, evidence, delegate, escalate |
+| worker | edit, test, evidence |
+| reviewer | review |
+| escalation-reviewer | challenge |
+| standalone | edit, test, evidence, phase, escalate |
+
+After checking escalation authority, call `review_route` with keyword flags
+`consequential`, `unresolved`, `attempted` and the `requested` and `effective`
+(model, effort) tuples or None. The result is `ordinary` for routine or resolved
+work, `request` for an eligible first challenge with a matching profile,
+`unavailable` for a missing or mismatched profile, or `refer` for a remaining
+disagreement after an attempt. Nothing is launched or approved by these checks.

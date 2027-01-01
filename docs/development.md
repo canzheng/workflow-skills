@@ -128,3 +128,12 @@ Python/Git. Fixtures cover completed/cancelled/reopened states, non-workflow Iss
 custom-label preservation, permission errors, retry and concurrent edits. Local
 fixtures are not evidence that a live repository permits Actions; observe the
 post-merge Issue event and actual run separately.
+
+## Coordination checks
+
+Use `python3 -m unittest discover -s tests/v2 -p test_coordination.py` for
+assignment and escalation decisions. The pinned upgrade scenario also requires
+the pre-coordination source commit `4b89693ec5493e02a6c319add6edbdfb904eddb0`
+in the full history. It exercises the committed candidate, so rerun after
+committing managed changes. See the
+[consumer launch guide](../templates/consumer/development.md#launch-and-review-policy).
