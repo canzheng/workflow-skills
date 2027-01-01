@@ -122,7 +122,7 @@ prove an effective model, a sandbox boundary, approval routing or process
 termination. If a project gate requires evidence the runtime cannot supply,
 hold the affected operation. The native path uses the existing claim procedure
 and requires no separate launch service or supervisor. See
-[exclusive Issue claims](claims.md).
+the exclusive Issue claims guide in the workflow index.
 
 An authorized lead can launch a native worker for a narrow subtask with the
 same Issue and claim generation. Verify the live authorization and intended

@@ -522,7 +522,7 @@ belongs to an earlier generation, another Issue or an outdated revision, keep
 it as history and request current evidence if needed. Completion of the child
 task establishes only the reported outcome. Readiness, review, phase updates
 and integration still require their own evidence and authority. See
-[agent handoffs](agent-handoff.md).
+the agent handoff guide in the workflow index.
 
 Before resuming, reconcile work already sent and effects already applied.
 Recheck the current Issue binding and actual paths before another write.
@@ -532,7 +532,7 @@ writes have stopped, hold the affected claim. Before release or explicit
 transfer, verify quiescence for that Issue and preserve its index, unstaged
 and untracked work. A stopped child status alone cannot establish that a
 command it launched or a publication has settled. The coordinator can proceed
-on other verified Issues. See [exclusive Issue claims](claims.md).
+on other verified Issues. See the exclusive Issue claims guide in the workflow index.
 
 ### Upgrade and restart with bundle 2.2
 
