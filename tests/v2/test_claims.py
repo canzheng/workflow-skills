@@ -12,7 +12,7 @@ from dataclasses import asdict, replace
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/workflow'))
 
-from claims import ClaimStore, Registration
+from claims import ClaimStore, NativeTask, Registration
 from core import Conflict, Invalid
 from records import Assignment, delegate
 
@@ -157,6 +157,113 @@ class ClaimTests(unittest.TestCase):
     def test_independent_issues_can_write_concurrently(self):
         self.assertEqual(self.race(self.a, replace(self.b, issue=36)), ['started', 'started'])
         self.assertEqual(len(list(self.home.glob('*/actual-write'))), 2)
+
+    def test_different_issues_cannot_claim_the_same_checkout_concurrently(self):
+        other = replace(self.a, session=self.b.session, issue=36)
+        results = self.race(self.a, other)
+        self.assertCountEqual(results, ['started', 'blocked'])
+        self.assertEqual((self.first / 'actual-write').read_text(),
+                         (self.a, other)[results.index('started')].session)
+
+    def test_issue_pinned_stores_can_use_one_lead_for_separate_worktrees(self):
+        other = replace(self.b, session=self.a.session, issue=36)
+        incoming = replace(self.b, issue=self.a.issue)
+        registry = {(assignment.session, assignment.issue): assignment
+                    for assignment in (self.a, other, incoming, self.coordinator)}
+        first = ClaimStore(self.registration, host_id=self.registration.host_id, issue=self.a.issue,
+                           live_assignment=lambda session: registry.get((session, self.a.issue)))
+        second = ClaimStore(self.registration, host_id=self.registration.host_id, issue=other.issue,
+                            live_assignment=lambda session: registry.get((session, other.issue)))
+        claim = first.acquire(self.a.session).claim
+        other_claim = second.acquire(self.a.session).claim
+        self.assertEqual((claim.issue, other_claim.issue), (self.a.issue, other.issue))
+        self.assertNotEqual(claim.generation, other_claim.generation)
+        with self.assertRaises(Conflict):
+            first.transfer(self.coordinator.session, incoming.session, claim.generation,
+                           stopped=True, preserved=True)
+        self.assertEqual(first.require_writer(self.a.session, claim.generation), claim)
+        self.assertEqual(second.require_writer(self.a.session, other_claim.generation), other_claim)
+
+        registry[(self.a.session, self.a.issue)] = other
+        with self.assertRaises(Invalid):
+            first.acquire(self.a.session)
+
+    def test_native_edit_requires_exact_live_parent_launch_and_file_scope(self):
+        lead = self.bind(self.a.session, 'lead', self.first, 'edit', 'delegate', 'test')
+        claim = self.store.acquire(lead.session).claim
+        attempt = uuid.uuid4().hex
+        task = NativeTask(lead, claim.generation, 'native-child', attempt, 'edit',
+                          frozenset({'tracked', 'new-file'}))
+        request = dict(handle=task.handle, attempt=attempt, action='edit',
+                       paths=frozenset({'tracked'}))
+        self.assertEqual(self.store.require_native(task, **request), claim)
+        for override in (
+            dict(handle='other-child'),
+            dict(attempt=uuid.uuid4().hex),
+            dict(action='test'),
+            dict(paths=frozenset()),
+            dict(paths=frozenset({'tracked', 'outside-scope'})),
+        ):
+            with self.subTest(override=override), self.assertRaises(Invalid):
+                self.store.require_native(task, **(request | override))
+        with self.assertRaises(Invalid):
+            self.store.require_native(replace(task, handle=self.a.session),
+                                      **(request | dict(handle=self.a.session)))
+        with self.assertRaises(Invalid):
+            paths = frozenset({'../tracked'})
+            self.store.require_native(replace(task, files=paths), **(request | dict(paths=paths)))
+        with self.assertRaises(Invalid):
+            self.store.acquire(task.handle)
+        with self.assertRaises(Invalid):
+            self.store.release(task.handle, claim.generation, stopped=True, preserved=True)
+
+        changed_parent = replace(lead, grants=lead.grants - {'test'})
+        self.assignments[lead.session] = changed_parent
+        with self.assertRaises((Invalid, Conflict)):
+            self.store.require_native(task, **request)
+        self.assignments[lead.session] = lead
+
+        other = replace(self.b, session=lead.session, issue=36, grants=lead.grants)
+        other_store = ClaimStore(self.registration, host_id=self.registration.host_id, issue=other.issue,
+                                 live_assignment={other.session: other}.get)
+        other_claim = other_store.acquire(other.session).claim
+        with self.assertRaises((Invalid, Conflict)):
+            other_store.require_native(replace(task, generation=other_claim.generation), **request)
+
+        released = self.store.release(lead.session, claim.generation, stopped=True, preserved=True)
+        new_claim = self.store.acquire(lead.session, expected=released.generation).claim
+        with self.assertRaises((Invalid, Conflict)):
+            self.store.require_native(task, **request)
+        self.assertEqual(self.store.require_writer(lead.session, new_claim.generation), new_claim)
+
+    def test_native_test_review_and_challenge_are_bounded_by_lead_grants(self):
+        grants = frozenset({'edit', 'test', 'delegate', 'escalate', 'evidence'})
+        lead = self.bind(self.a.session, 'lead', self.first, *grants)
+        claim = self.store.acquire(lead.session).claim
+        for action, needed in (('test', {'test', 'delegate'}), ('review', {'delegate'}),
+                               ('challenge', {'escalate'})):
+            task = NativeTask(lead, claim.generation, 'native-' + action, uuid.uuid4().hex,
+                              action, frozenset())
+            request = dict(handle=task.handle, attempt=task.attempt, action=action)
+            if action in ('review', 'challenge'):
+                request.update(fresh=True, report_only=True)
+                for flag in ('fresh', 'report_only'):
+                    with self.subTest(action=action, missing=flag), self.assertRaises(Invalid):
+                        self.store.require_native(task, **(request | {flag: False}))
+            self.assertEqual(self.store.require_native(task, **request), claim)
+            for grant in needed:
+                restricted = replace(lead, grants=grants - {grant})
+                self.assignments[lead.session] = restricted
+                with self.subTest(action=action, missing=grant), self.assertRaises(Invalid):
+                    self.store.require_native(replace(task, parent=restricted), **request)
+            self.assignments[lead.session] = lead
+
+        for action in ('evidence', 'release', 'transfer'):
+            with self.subTest(action=action), self.assertRaises(Invalid):
+                attempt = uuid.uuid4().hex
+                task = NativeTask(lead, claim.generation, 'native-child', attempt, action, frozenset())
+                self.store.require_native(task, handle=task.handle, attempt=attempt, action=action)
+        self.assertEqual(self.store.require_writer(lead.session, claim.generation), claim)
 
     def test_restart_recovers_same_claim_and_release_prevents_stale_replay(self):
         acquired = self.store.acquire(self.a.session)

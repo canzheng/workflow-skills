@@ -7,6 +7,23 @@ changes in Git, and substantive technical challenge outcomes and their dispositi
 in PR evidence. Send shared conflicts to the coordinator and decisions outside
 the assignment to the human decision owner.
 
+## Native delivery
+
+A manual coordinator or lead can use built-in parent and child messaging.
+Keep the same evidence and receipt semantics. Preserve a separate handoff
+per Issue even when two routes share a lead. Bind each exchange to its
+original handle, launch attempt, claim generation, branch and worktree in
+trusted launcher context outside the envelope. On a reply or restart check
+those facts, the live assignment, revision and actual effects before acting.
+Treat a prior generation's result as stale even at the same commit. Retain
+the existing retry bounds and review history across lead changes. If context
+is lost, reconcile first. Never replay a task to test whether it ran.
+
+Native reviewers receive a fresh, report-only brief. A response goes to
+the launcher for disposition under the existing review rules. The reviewer
+inherits the parent's available tools and gets no authority to use them for
+edits, publication, approval or claim changes.
+
 ## Message envelope
 
 Use a version 1 JSON object with `event_id`, `sender`, `recipient`,

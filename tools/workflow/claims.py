@@ -45,6 +45,17 @@ class Claim:
 
 
 @dataclass(frozen=True)
+class NativeTask:
+    """The launcher's original task binding, kept across checks of this child."""
+    parent: Assignment
+    generation: str
+    handle: str
+    attempt: str
+    action: str
+    files: frozenset[str]
+
+
+@dataclass(frozen=True)
 class Transition:
     claim: Claim
     changed: bool
@@ -99,7 +110,10 @@ def _confirm(stopped, preserved):
 class ClaimStore:
     """Call only from a trusted host using authenticated sessions and current assignments."""
 
-    def __init__(self, registration, *, host_id, live_assignment):
+    def __init__(self, registration, *, host_id, live_assignment, issue=None):
+        if issue is not None and (type(issue) is not int or issue <= 0):
+            raise Invalid('Require a positive Issue number for the scoped lookup')
+        self.issue = issue
         if (not isinstance(registration, Registration) or not _text(host_id)
                 or host_id != registration.host_id
                 or not isinstance(registration.common_dir, (str, pathlib.Path))
@@ -151,6 +165,7 @@ class ClaimStore:
             raise Invalid('Require an authenticated host session')
         assignment = self.live_assignment(session)
         if (not isinstance(assignment, Assignment) or assignment.role not in roles
+                or (self.issue is not None and self.issue != assignment.issue)
                 or not _text(assignment.worktree) or not _text(assignment.branch)
                 or _canonical(assignment.repository) != self.repository):
             raise Invalid('Require a current authorized session assignment for this repository')
@@ -214,7 +229,45 @@ class ClaimStore:
             raise Conflict('Corrupt or ambiguous claim record. Stop coordinated dispatch.') from exc
         return claim, oid
 
+    def _check_checkout(self, claim):
+        # Include active claims made with earlier versions of the same store.
+        refs = self._store_git('show-ref', allowed=(0, 1))
+        if refs.stderr or (refs.returncode and refs.stdout):
+            raise Conflict('Cannot verify existing checkout assignments')
+        prefix = self._ref('').encode('ascii')
+        for line in refs.stdout.splitlines():
+            ref = line.partition(b' ')[2]
+            if not ref.startswith(prefix):
+                continue
+            number = ref[len(prefix):]
+            if not number.isdigit() or number.startswith(b'0') or len(number) > 20:
+                raise Conflict('Ambiguous Issue reference in the claim authority')
+            if int(number) == claim.issue:
+                continue
+            other, _ = self._read(int(number))
+            if other is None:
+                raise Conflict('Claim disappeared during checkout verification')
+            if other.state == 'active' and (other.worktree == claim.worktree or other.branch == claim.branch):
+                raise Conflict('Another Issue owns this worktree or branch. Use a dedicated linked worktree.')
+
     def _write(self, claim, old_oid):
+        if claim.operation not in ('acquire', 'transfer'):
+            return self._publish(claim, old_oid)
+        # Different Issue refs can race for the same checkout. Serialize only
+        # checkout selection and publication. A crash drops the directory lock.
+        try:
+            import fcntl
+            directory = os.open(self.path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            try:
+                fcntl.flock(directory, fcntl.LOCK_EX)
+                self._check_checkout(claim)
+                return self._publish(claim, old_oid)
+            finally:
+                os.close(directory)
+        except (ImportError, AttributeError, OSError) as exc:
+            raise Conflict('Cannot serialize local checkout selection. Hold dispatch.') from exc
+
+    def _publish(self, claim, old_oid):
         oid = self._store_git('hash-object', '-w', '--stdin', data=_encode(claim)).stdout.strip().decode('ascii')
         return self._store_git('update-ref', '--no-deref', self._ref(claim.issue), oid,
                                old_oid, allowed=(0, 1, 128)).returncode == 0
@@ -270,6 +323,7 @@ class ClaimStore:
         claim, _ = self._read(owner.issue)
         if not self._matches(claim, owner) or claim.generation != generation:
             raise Conflict('Writer no longer owns the exact live claim')
+        self._check_checkout(claim)
         return claim
 
     def require_worker(self, lead, worker, generation, *, grants):
@@ -279,6 +333,42 @@ class ClaimStore:
         assignment = self._target(worker, 'edit', ('worker',))
         if assignment != delegate(owner, session=worker, grants=grants):
             raise Invalid('Worker assignment exceeds live lead and subtask grants')
+        return claim
+
+    def require_native(self, task, *, handle, attempt, action, paths=frozenset(),
+                       fresh=False, report_only=False):
+        """Check a cooperative native child against its original launch and live parent."""
+        if (type(task) is not NativeTask or type(task.parent) is not Assignment
+                or not _text(handle) or handle == task.parent.session or not _text(attempt)
+                or (handle, attempt, action) != (task.handle, task.attempt, task.action)
+                or type(paths) is not frozenset or type(task.files) is not frozenset):
+            raise Invalid('Require the original child handle, launch attempt and scoped action')
+        owner = self._owner(task.parent.session)
+        if owner != task.parent:
+            raise Invalid('The parent assignment changed')
+        claim = self._writer_claim(owner, task.generation)
+        if action in ('review', 'challenge'):
+            grant = 'escalate' if action == 'challenge' else 'delegate'
+            if (fresh is not True or report_only is not True or grant not in owner.grants
+                    or paths or task.files):
+                raise Invalid('Native review requires a fresh report-only context and no write scope')
+        elif action in ('edit', 'test'):
+            child = delegate(owner, session=handle, grants=frozenset({action}))
+            if action not in child.grants or report_only is not False:
+                raise Invalid('Native subtask exceeds current delegation rights')
+            if action == 'edit':
+                if not paths or not paths <= task.files:
+                    raise Invalid('Require an explicit subset of approved files')
+                root = pathlib.Path(owner.worktree)
+                for name in task.files:
+                    if (not _text(name) or pathlib.Path(name).is_absolute()
+                            or any(part in ('', '.', '..', '.git') for part in name.split('/'))
+                            or (root / name).resolve() != root / name):
+                        raise Invalid('Require exact checkout-relative files without redirects')
+            elif paths or task.files:
+                raise Invalid('A test task cannot request implementation edits')
+        else:
+            raise Invalid('Unsupported native subtask action')
         return claim
 
     def release(self, session, generation, *, stopped, preserved):

@@ -85,8 +85,65 @@ of one challenge. Define required independent PR approvals separately. The
 host must confirm the effective settings. An unavailable profile must be
 reported, even if another setting is available.
 
-Before starting a coordinated session, the host reconciles the unique session
-identity, role, accountable lead, current authorization and assignment
+### Native child agents
+
+The coordinator can use the runtime's built-in launcher and parent controls to
+start one lead per Issue or reuse a lead across a workstream. Before dispatching
+an Issue, check its readiness, grants, pinned workflow provenance and competing
+execution. Give the Issue its own Git worktree and branch under the registered
+common Git directory. Start a new native lead without actionable work. Bind
+the returned handle to the coordinator, role and exact Issue assignment,
+including the worktree, branch, full HEAD, grants and budget. The coordinator
+explicitly binds that handle as the claim owner and uses the winning Issue
+claim's generation before sending work. For a reused lead, establish and
+verify a separate binding and claim for each Issue in the same session. A
+lead can hold multiple claims in separate worktrees. Each mutation uses one
+current Issue binding and generation.
+
+The launcher supplies the child handle and whatever status and controls the
+runtime exposes. The coordinator or authorized launcher checks the actual
+checkout from the child's execution context. Verify the inherited working
+directory and the paths of commands and file operations against the assigned
+worktree. Use an explicit working directory or worktree paths when the
+launcher starts the child elsewhere. For example, with `ISSUE_WORKTREE` set
+to the assigned root, compare the resulting root, branch and full HEAD with
+the assignment.
+
+```sh
+git -C "$ISSUE_WORKTREE" rev-parse --show-toplevel
+git -C "$ISSUE_WORKTREE" branch --show-current
+git -C "$ISSUE_WORKTREE" rev-parse HEAD
+```
+
+Record only observed controls and settings. Native children use the parent's
+launch and handoff controls without a separate session preflight or channel
+probe. A child handle establishes which launch the parent controls. It cannot
+prove an effective model, a sandbox boundary, approval routing or process
+termination. If a project gate requires evidence the runtime cannot supply,
+hold the affected operation. The native path uses the existing claim procedure
+and requires no separate launch service or supervisor. See
+[exclusive Issue claims](claims.md).
+
+An authorized lead can launch a native worker for a narrow subtask with the
+same Issue and claim generation. Verify the live authorization and intended
+target before launch, bind the returned handle to that lead and task, and have
+the child check the actual paths and assignment before edits. Serialize edits
+within each claim. Workers on separate Issues can run in parallel with separate
+worktrees and explicit bindings. If the available controls cannot reliably
+target the Issue or track its children in parallel, serialize work or hold
+the affected assignment.
+
+Launch a native reviewer in a fresh context with the exact review target and
+a report-only assignment. Require independent review when project policy
+calls for it, and keep review and approval gates separate. The reviewer
+inherits the tool and sandbox permissions the runtime supplies. Report-only
+limits are instructions to the reviewer, including no edits, publication or
+approval. Enforced read-only access requires an observed runtime restriction.
+
+### Independently launched sessions
+
+Before starting an independent coordinated session, the host reconciles the
+unique session identity, role, accountable lead, current authorization and assignment
 generation, canonical repository and Issue, branch, worktree, full revision,
 workflow provenance, file limits, grants and budget. Check readiness,
 required host capabilities and competing execution through the existing
@@ -94,7 +151,7 @@ coordinator and claim procedures. Start the session without its assignment
 payload and dispatch only after the host verifies the running context.
 Follow the [delivery contract](contract.md) under Coordinated delivery.
 
-### Example coordinated profiles
+#### Example independent profiles
 
 | Profile | Requested scope | Required live evidence before dispatch |
 | --- | --- | --- |
@@ -114,6 +171,8 @@ or mismatched required values explicitly. Hold dispatch until all required
 facts match. A confirmed preflight and a communication receipt carry evidence
 only. Implementation, scope, merge and spending authority come from the
 trusted assignment and applicable project approvals.
+
+### Optional host adapter helpers
 
 For all host imports, start a fresh `python3 -I -B` process at the verified
 consumer root. Before importing runtime modules, use `import sys` and
@@ -148,7 +207,7 @@ work, `request` for an eligible first challenge with a matching profile,
 `unavailable` for a missing or mismatched profile, or `refer` for a remaining
 disagreement after an attempt. Nothing is launched or approved by these checks.
 
-### Optional execution check in records.py
+#### Optional execution check in records.py
 
 Use the import precautions above. The host constructs two
 `Execution(assignment, generation, workflow_revision, approval_route, sandbox,
@@ -184,8 +243,8 @@ Call `preflight(expected, observed, ...)` with these keyword arguments.
 The result contains `outcome`, `reason` and `next_action`. Treat `eligible`
 as a check for first dispatch and `reattach` as recovery without sending work.
 A `hold` affects only this assignment. The helper never performs a probe or
-grants rights. The host verifies currency and serializes the final check with
-any authorized action.
+grants rights. Use it for independently launched sessions. The host verifies
+currency and serializes the final check with any authorized action.
 
 ## Optional coordination helpers
 
@@ -194,5 +253,5 @@ runtime. Import them only from the verified runtime directory in a trusted
 host process. The three guides in the workflow index describe the adapter
 inputs. Coordinated claiming requires a single trusted host, local storage,
 a registered common Git directory and Git with `show-ref --exists` support
-(Git 2.43 or newer). Keep independent writers in separate worktrees.
+(Git 2.43 or newer). Keep each Issue in its own worktree and branch.
 Standalone delivery needs no registration, message transport or role configuration.

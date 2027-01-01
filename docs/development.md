@@ -146,7 +146,10 @@ approval routing are simulated. See [execution preflight](workflow/contract.md#e
 Bundle 2.2 coordination tests require Git 2.43 or newer for
 [`show-ref --exists`](https://git-scm.com/docs/git-show-ref/2.43.0).
 Use `python3 -m unittest discover -s tests/v2 -p test_claims.py` for real
-process contention in linked worktrees. Repeat with `test_reconcile.py`,
+process contention in linked worktrees. This covers two Issues racing for
+one checkout, one lead in distinct worktrees and fresh report-only children
+under inherited permissions. The local filesystem must support directory
+locking with Python's standard-library `fcntl.flock`. Repeat with `test_reconcile.py`,
 `test_agent_handoff.py`, `test_coordination_bundle.py` and
 `test_coordinated_delivery.py` for native adapter fixtures, replay, provenance
 and an installed consumer. No GitHub write or agent service is needed.

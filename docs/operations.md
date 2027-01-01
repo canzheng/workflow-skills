@@ -465,8 +465,14 @@ individual reconciliation or perform native recovery; no close/reopen cycle is n
 
 ## Coordinated delivery
 
-Follow [execution preflight](workflow/contract.md#execution-preflight) on each
-start and recovery. If the first communication operation stalls, hold that
+For a manual coordinator and native children, follow
+[manual coordination](workflow/contract.md#manual-coordination-and-native-delegation).
+Give each Issue a dedicated worktree and upgrade all participating writers
+to the same pin before coordinating. Preserve claims and uncommitted work
+while checking for duplicate worktrees. Use
+[execution preflight](workflow/contract.md#execution-preflight) for each
+independently launched session on start and recovery. If the first
+communication operation stalls, hold that
 assignment, inspect the actual session's approval route and sandbox and
 reconcile outstanding work. Report only a redacted discrepancy and safe next
 step. Repeat a fresh bounded probe after authorized resolution.

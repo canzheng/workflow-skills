@@ -31,20 +31,23 @@ agent merges and explicit reconciliation when Actions events do not fire.
 
 ## Optional coordinated delivery
 
-Use the [authority matrix](contract.md#coordinated-delivery) for multiple
-sessions. For example, the user names one coordinator, who assigns Issue 12 to
-a lead on its own branch and worktree. A test worker sharing the same login
-gets only the test task. It reports a failing interface example directly to
-the lead. The coordinator resolves effects on Issue 18 before changing shared
-phases. Neither a passing test nor a request from a peer assigns Issue 18.
+The user can start one coordinator and authorize it to launch a native lead
+per Issue or reuse a lead for a workstream of related Issues. Each Issue has
+its own Git worktree, branch and exclusive claim. A workstream lead can reuse
+its session and sandbox across Issues. The coordinator binds each assignment
+and retains authority over dispatch, transfers, shared phases and integration.
+Standalone delivery remains the default. See the
+[authority matrix](contract.md#coordinated-delivery).
+
+For example, tell the coordinator to deliver Issues 12 and 18 as one workstream
+with one native lead. Put each Issue in its own worktree and branch. If 18
+depends on 12 landing, start 12 and recheck 18 when 12 lands. The coordinator
+can then dispatch 18 to the same lead once it verifies readiness and binds
+that lead to 18's claim. A delegated test worker gets only its assigned tests
+under the relevant Issue's claim. Review and merge still follow project policy.
+
 See [launch and review policy](development.md#launch-and-review-policy) and
 [recovery](operations.md#coordination-and-recovery).
-
-For example, when Issue 12 lands, the coordinator checks both 18 and 19.
-If 18 also needs an unmerged upstream fix, it stays blocked. An approved 19
-with no outstanding requirements can become Ready. Starting it still requires
-execution authority and an exclusive writer. A reviewer can inspect 19's
-pinned revision without taking ownership.
 
 - [Reconcile dependencies](reconciliation.md) on demand or after a missed event.
 - [Claim and recover an assignment](claims.md) on one registered host.

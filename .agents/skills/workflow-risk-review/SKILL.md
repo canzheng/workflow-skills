@@ -30,7 +30,14 @@ Report concrete findings with contract/risk, file/behavior, missing proof and ex
 remediation. Identify passed/failed/pending checks and residual uncertainty. Separate
 fixture-only proof from live integrations and record author/independence honestly.
 
-For coordinated launch and recovery, test the
+For native delegation, check the original launcher, child handle, attempt,
+Issue worktree, generation, current grants and actual effects. Challenge
+the same lead operating in two worktrees and a late report after reacquisition.
+Launch native reviewers with a fresh context and a report-only brief. They
+inherit tool permissions. Do not claim enforced isolation, make changes,
+post a review or approve work through this role.
+
+For independently launched agents and their recovery, test the
 [execution preflight](../../../docs/workflow/contract.md#execution-preflight)
 with correct launch arguments but different effective settings. Repeat with
 a delayed response to an old probe, a newly blocked route inside the session

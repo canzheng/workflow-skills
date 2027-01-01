@@ -40,6 +40,12 @@ Git references remain errors rather than an unborn-branch fallback.
 
 ## Peer exchanges
 
+Keep a distinct handoff per Issue, even for the same lead session. Include
+the owner, current claim generation, bounded children and pending operations
+alongside the target above. Recover the original launch attempts and handles
+from trusted harness controls. Recheck effects and file scope in the exact
+worktree. Keep sensitive identifiers and local paths out of published records.
+
 Use [coordinated agent handoffs](agent-handoff.md) with the exact targets
 above. PR_READY invites inspection and LANDED prompts a live check. Neither
 changes the Issue phase. Verify consequences before retrying after a restart.

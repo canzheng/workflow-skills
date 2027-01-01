@@ -39,6 +39,7 @@ reachable through the recorded baseline in Git, not copied into the source head.
 
 ## Coordinated delivery
 
+- [Manual coordination and native delegation](workflow/contract.md#manual-coordination-and-native-delegation) covers dedicated Issue worktrees, shared leads and inherited permissions.
 - [Manual dependency reconciliation](workflow/reconciliation.md) covers evidence, preview and partial writes.
 - [Exclusive Issue claims](workflow/claims.md) covers host registration, ownership, takeover and restart.
 - [Agent handoffs](workflow/agent-handoff.md) covers event types, acknowledgements, advisory review and replay.

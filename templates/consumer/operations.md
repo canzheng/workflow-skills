@@ -470,7 +470,7 @@ policy outside managed blocks, review changed skills and guidance against
 provenance, and verify the staged update with the installed checker. Bootstrap
 restores the recorded pin. It cannot select a new one.
 
-### Diagnose a preflight hold
+### Diagnose an independent session preflight hold
 
 Hold only the affected dispatch or operation and preserve existing work. Report
 the unmet requirement, whether evidence is unavailable or mismatched, the
@@ -484,7 +484,7 @@ private host details. Continue unrelated authorized work.
 | The runtime is busy or the authenticated route is blocked or gives no receipt | Check the intended endpoints, route and approval state. Apply the bounded retry policy to the identical harmless probe where allowed. If delivery is uncertain, reconcile available evidence and keep dispatch held until all required directions are verified. |
 | There is a competing writer or the previous session is stale, interrupted or unreachable | Compare the live assignment, claim generation, process and child state, Issue, PR head and local work with the authorized target. Preserve uncommitted work. Use explicit coordinator recovery, including verified quiescence and preservation before an authorized transfer. |
 
-### Revalidate before resuming
+### Revalidate an independent session before resuming
 
 Recover the exact prior session and assignment from trusted host records and
 verify them against live authorization, readiness, ownership, GitHub and Git.
@@ -503,6 +503,36 @@ only its own result. Use the current grants for implementation, scope, merge
 and spending decisions. Record the effect of an unavailable review profile in
 PR evidence and keep required review gates in force. See the
 [delivery contract](contract.md) under Coordinated delivery.
+
+### Recover native child work
+
+Use the coordinator's bindings and the launcher's available status and parent
+controls to recover the returned handle and its parent. For each affected
+Issue, match the assignment and grants, claim owner and generation, worktree,
+branch, full HEAD and outstanding child tasks. Check the actual Git and PR
+state before acting on an interrupted edit, commit or publication. A lead
+handle may cover several Issues. A problem on one Issue holds that Issue and
+any other assignment whose ownership or outstanding effects are uncertain.
+
+Require handoffs and results to identify the sending child, target Issue,
+assignment generation, worktree, branch and full revision. For review results
+record the reviewed revision and the findings. Verify results against the
+current binding and relevant Git or PR evidence before acting. If a result
+belongs to an earlier generation, another Issue or an outdated revision, keep
+it as history and request current evidence if needed. Completion of the child
+task establishes only the reported outcome. Readiness, review, phase updates
+and integration still require their own evidence and authority. See
+[agent handoffs](agent-handoff.md).
+
+Before resuming, reconcile work already sent and effects already applied.
+Recheck the current Issue binding and actual paths before another write.
+Refresh the claim after an authorized revision change and use its returned
+generation. If native controls cannot show that a child and its outstanding
+writes have stopped, hold the affected claim. Before release or explicit
+transfer, verify quiescence for that Issue and preserve its index, unstaged
+and untracked work. A stopped child status alone cannot establish that a
+command it launched or a publication has settled. The coordinator can proceed
+on other verified Issues. See [exclusive Issue claims](claims.md).
 
 ### Upgrade and restart with bundle 2.2
 

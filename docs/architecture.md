@@ -143,6 +143,14 @@ The host supplies prior delivery evidence and enforces deadlines and boundaries.
 a caller, enforce exclusive access or write remote state. See the
 [adapter inputs](../templates/consumer/development.md#launch-and-review-policy).
 
+A human-started coordinator uses built-in harness controls to assign native
+leads and children. The session-to-Issue relationship is many-to-many over
+time, with one active claim per Issue and one dedicated worktree per Issue.
+A short local directory lock serializes checkout selection across Issue refs.
+The lead retains each claim and validates native child operations against
+the original launch. Independent sessions retain the full execution preflight.
+Report-only review is a workflow restriction under inherited permissions.
+
 Bundle 2.2 adds three standard-library modules to the existing pinned runtime.
 The host supplies trusted observations and remains responsible for process and
 access control. No workflow service runs between invocations.

@@ -42,6 +42,16 @@ class CoordinatedDeliveryTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 return result.stdout.strip()
 
+            # A separate installation keeps the earlier independent-session
+            # scenario and its operational claim authority intact.
+            manual = base / 'manual'
+            init(manual)
+            run('setup', '--source', source, '--revision', revision, '--target', manual,
+                '--repository', 'fixture/consumer', '--apply')
+            commit(manual)
+            subprocess.run([sys.executable, '-I', '-B', str(pathlib.Path(__file__).resolve()),
+                            str(manual), uuid4().hex, 'manual'], cwd=manual, check=True, timeout=30)
+            run('check', '--repo', manual)
             generation = invoke()
             self.assertTrue(generation)
             invoke(generation)
@@ -58,8 +68,6 @@ class CoordinatedDeliveryTests(unittest.TestCase):
 
 
 def exercise(target, authority, generation=None):
-    runtime = target / '.agents/tools/workflow'
-    sys.path.insert(0, str(runtime))
     from claims import ClaimStore, Registration
     from core import Invalid, git
     from handoff import Replay, Route
@@ -132,6 +140,53 @@ def exercise(target, authority, generation=None):
     exercise_reconciliation(lead, artifact, replay, result_route, review_result)
     assert store.require_writer(lead.session, claim.generation) == claim
     print(claim.generation)
+
+
+def exercise_workstream(target, authority):
+    """Run the installed manual adapter with a single handle in two worktrees."""
+    from claims import ClaimStore, Registration
+    from core import Conflict, git
+    from records import Assignment
+
+    registration = Registration('fixture/consumer', 'manual', target / '.git', authority)
+    bindings = {}
+    guide = (target / 'docs/workflow/claims.md').read_text()
+    example = next(block for block in re.findall(r'```python\n(.*?)\n```', guide, re.S)
+                   if 'def claim_issue(' in block)
+    adapter = {}
+    exec(compile(example, 'claims.md', 'exec'), adapter)
+    ClaimStore(registration, host_id='manual', live_assignment=bindings.get).provision()
+    lead = 'native-lead'
+    head = git(target, 'rev-parse', 'HEAD').decode().strip()
+    claims = {}
+    for issue in (12, 19):
+        path = target.parent / f'work-{issue}'
+        branch = f'work-{issue}'
+        git(target, 'worktree', 'add', '-b', branch, str(path), head)
+        bindings[lead, issue] = Assignment(lead, 'lead', registration.repository, issue, branch,
+                                           str(path), head, frozenset({'edit', 'delegate'}))
+        claims[issue] = adapter['claim_issue'](registration, 'manual', bindings, lead, issue)
+        assert claims[issue].issue == issue
+
+    first = adapter['for_issue'](registration, 'manual', bindings, 12)
+    second = adapter['for_issue'](registration, 'manual', bindings, 19)
+    assert adapter['claim_issue'](registration, 'manual', bindings, lead, 12) is None
+    files = frozenset({'result'})
+    worker = adapter['NativeTask'](bindings[lead, 12], claims[12].generation, 'child',
+                                   'task-12', 'edit', files)
+    writer = first.require_native(worker, handle='child', attempt='task-12', action='edit', paths=files)
+    (pathlib.Path(writer.worktree) / 'result').write_text('12')
+    reviewer = adapter['NativeTask'](bindings[lead, 19], claims[19].generation, 'reviewer',
+                                     'task-19', 'review', frozenset())
+    reviewed = second.require_native(reviewer, handle='reviewer', attempt='task-19',
+                                     action='review', fresh=True, report_only=True)
+    assert git(pathlib.Path(reviewed.worktree), 'status', '--porcelain') == b''
+    assert reviewed == claims[19]
+    first.release(lead, writer.generation, stopped=True, preserved=True)
+    with unittest.TestCase().assertRaises(Conflict):
+        first.require_native(worker, handle='child', attempt='task-12', action='edit', paths=files)
+    assert second.require_writer(lead, reviewed.generation) == reviewed
+    assert (pathlib.Path(writer.worktree) / 'result').read_text() == '12'
 
 
 def exercise_preflight(target, store, lead, generation, recovery):
@@ -269,4 +324,9 @@ def exercise_reconciliation(lead, artifact, replay, result_route, review_result)
 
 
 if __name__ == '__main__':
-    exercise(pathlib.Path(sys.argv[1]), *sys.argv[2:])
+    consumer = pathlib.Path(sys.argv[1])
+    sys.path.insert(0, str(consumer / '.agents/tools/workflow'))
+    if sys.argv[3:] == ['manual']:
+        exercise_workstream(consumer, sys.argv[2])
+    else:
+        exercise(consumer, *sys.argv[2:])
