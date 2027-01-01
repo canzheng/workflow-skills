@@ -80,6 +80,15 @@ class AssignmentTests(unittest.TestCase):
         self.assertFalse(permits(lead, annotation['workflow-grants'][0],
                                  session=lead.session, **TARGET))
 
+    def test_delegation_cannot_repair_an_unidentified_parent(self):
+        for session in (None, '', ' '):
+            with self.subTest(session=session):
+                lead = Assignment(session=session, role='lead',
+                                  grants=frozenset({'delegate', 'edit'}), **TARGET)
+                self.assertFalse(permits(lead, 'delegate', session=session, **TARGET))
+                with self.assertRaises(Invalid):
+                    delegate(lead, session='child', grants=frozenset({'edit'}))
+
     def test_delegation_preserves_target_and_intersects_all_grants(self):
         lead = Assignment(session='lead-session', role='lead',
                           grants=frozenset({'delegate', 'edit', 'test'}), **TARGET)
@@ -138,3 +147,5 @@ class ReviewRouteTests(unittest.TestCase):
                                       requested=profile, effective=profile), 'request')
         self.assertEqual(review_route(consequential=True, unresolved=True, attempted=True,
                                       requested=profile, effective=None), 'refer')
+        self.assertEqual(review_route(consequential=True, unresolved=True, attempted=True,
+                                      requested=profile, effective=profile), 'refer')

@@ -50,8 +50,10 @@ def permits(assignment, action, *, session, repository, issue, branch, worktree,
 
 def delegate(lead, *, session, grants):
     """Narrow a verified lead assignment for a distinct host-bound worker."""
-    if (not isinstance(lead, Assignment) or lead.role != 'lead'
-            or not isinstance(lead.grants, frozenset) or 'delegate' not in lead.grants
+    if (not isinstance(lead, Assignment)
+            or not permits(lead, 'delegate', session=lead.session, repository=lead.repository,
+                           issue=lead.issue, branch=lead.branch, worktree=lead.worktree,
+                           revision=lead.revision)
             or not isinstance(session, str) or not session.strip() or session == lead.session
             or not isinstance(grants, frozenset)):
         raise Invalid('Delegation requires a current lead, distinct worker and explicit grants')
