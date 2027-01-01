@@ -92,6 +92,13 @@ only tests reports results to the lead, who publishes them. A request to
 transfer the Issue goes to the coordinator. Follow the
 [delivery contract](contract.md) under Coordinated delivery.
 
+For all host imports, start a fresh `python3 -I -B` process at the verified
+consumer root. Before importing runtime modules, use `import sys` and
+`sys.path.insert(0, ".agents/tools/workflow")`. Isolation avoids project module
+collisions and `-B` prevents unowned bytecode. If a previous import created a
+cache, inspect and preserve unexpected files outside the managed directory
+before rechecking the installation. Never add them to the manifest.
+
 Hosts may import the installed runtime's `records` module for a read-only check.
 Build `Assignment(session, role, repository, issue, branch, worktree, revision,
 grants)` from trusted launch data with a positive Issue number, full commit
@@ -117,3 +124,13 @@ After checking escalation authority, call `review_route` with keyword flags
 work, `request` for an eligible first challenge with a matching profile,
 `unavailable` for a missing or mismatched profile, or `refer` for a remaining
 disagreement after an attempt. Nothing is launched or approved by these checks.
+
+## Optional coordination helpers
+
+Bundle 2.2 includes `reconcile.py`, `claims.py` and `handoff.py` in the pinned
+runtime. Import them only from the verified runtime directory in a trusted
+host process. The three guides in the workflow index describe the adapter
+inputs. Coordinated claiming requires a single trusted host, local storage,
+a registered common Git directory and Git with `show-ref --exists` support
+(Git 2.43 or newer). Keep independent writers in separate worktrees.
+Standalone delivery needs no registration, message transport or role configuration.

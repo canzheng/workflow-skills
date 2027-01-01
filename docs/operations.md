@@ -470,3 +470,26 @@ template. No new configuration or storage migration is needed for coordination.
 Keep profile choices in project instructions outside managed blocks. See the
 [consumer recovery procedure](../templates/consumer/operations.md#coordination-and-recovery)
 for ambiguous ownership, restart and unavailable review capabilities.
+
+### Upgrade and restart with bundle 2.2
+
+Use the approved full commit with the source-owned setup preview and apply
+above. Preserve the recorded skill hosts and project verification policy.
+Review and stage the three new tracked guides in `docs/workflow/`
+(`reconciliation.md`, `claims.md`, `agent-handoff.md`) alongside the other
+changed managed assets and manifest before checking the staged installation.
+Keep the new runtime modules ignored for schema 5. A collision with a local
+guide or module needs explicit resolution. Setup never takes over such files.
+Bootstrap alone preserves the old version. Use bootstrap with the pinned
+`--source` to compare the installed coordination guides with source hashes,
+then run installed check with `--run-local`, doctor and a repeat setup preview.
+Confirm no changes on rerun and verify a clean clone before adoption.
+
+On restart identify the existing private claim store through trusted host
+registration. Never provision a replacement to bypass an unknown owner or
+a failed read. Confirm the generation, session and child processes before
+resuming. If a writer crashed, preserve its index, unstaged and untracked
+files before explicit takeover. Check GitHub for uncertain message effects,
+then rescan the authorized consumer set and preview current prerequisites.
+A stale Ready label cannot authorize dispatch. Preserve independent holds and
+recover interrupted label edits through the coordinator.

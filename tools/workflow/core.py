@@ -34,6 +34,10 @@ RUNTIME_PREFIX = '.agents/tools/workflow/'
 RUNTIME_ASSETS = tuple(RUNTIME_PREFIX + p for p in
                       ('workflow.py', 'core.py', 'setup.py', 'bootstrap.py', 'checks.py', 'records.py', 'migration.py'))
 LEGACY_RUNTIME_ASSETS = frozenset(name.replace(RUNTIME_PREFIX, LEGACY_RUNTIME_PREFIX, 1) for name in RUNTIME_ASSETS)
+COORDINATION_DOCS = frozenset('docs/workflow/' + p for p in
+                              ('reconciliation.md', 'claims.md', 'agent-handoff.md'))
+COORDINATION_MODULES = frozenset(RUNTIME_PREFIX + p for p in ('reconcile.py', 'claims.py', 'handoff.py'))
+UNSUPPORTED_COORDINATION_PATHS = frozenset(name.removeprefix('.agents/') for name in COORDINATION_MODULES)
 REQUIRED_ASSETS = (frozenset('.agents/skills/' + s + '/SKILL.md' for s in SKILLS) |
                    frozenset(CI_ASSETS) | frozenset(RUNTIME_ASSETS) | frozenset((
                        'docs/workflow/contract.md', 'docs/workflow/README.md',
@@ -334,8 +338,11 @@ def runtime_prefix(names):
 def required_assets(names, bundle_version='2.0.0'):
     # Existing exact pins remain verifiable in their original layout.
     required = REQUIRED_ASSETS
-    if tuple(map(int, bundle_version.split('.'))) >= (2, 1, 0):
+    version = tuple(map(int, bundle_version.split('.')))
+    if version >= (2, 1, 0):
         required |= {COMPLETION_ASSET}
+    if version >= (2, 2, 0):
+        required |= COORDINATION_DOCS | COORDINATION_MODULES
     required = frozenset(host_assets(dict.fromkeys(required), skill_roots(names)))
     if runtime_prefix(names) == LEGACY_RUNTIME_PREFIX:
         return frozenset(name.replace(RUNTIME_PREFIX, LEGACY_RUNTIME_PREFIX, 1) for name in required)
@@ -460,10 +467,10 @@ def dependency_policy(root, m, hosts_policy=True):
         raise Conflict('Workflow installation path is not tracked: ' + sorted(required - tracked)[0] +
                        '; review and commit the complete adoption')
     if adoption & (tracked | committed):
-        staged_installation(root, hosts_policy)
+        staged_installation(root, hosts_policy, working=m)
 
 
-def staged_installation(root, hosts_policy=True):
+def staged_installation(root, hosts_policy=True, *, working=None):
     """Validate the commit candidate independently; never refresh/write the index."""
     entries = {}
     for record in git(root, 'ls-files', '--stage', '-z').split(b'\0'):
@@ -481,6 +488,13 @@ def staged_installation(root, hosts_policy=True):
 
     try:
         m = validate_manifest(root, json.loads(read('.workflow/install-manifest.json')))
+        if working and working['source_revision'] == m['source_revision']:
+            # Host selection may vary, but one source commit has one bundle and
+            # one set of coordination assets across all supported hosts.
+            if (working['bundle_version'] != m['bundle_version']
+                    or any(working['files'].get(name) != m['files'].get(name)
+                           for name in COORDINATION_DOCS | COORDINATION_MODULES)):
+                raise Conflict('Staged coordination provenance differs at the same source revision')
         # An explicit schema-1 update may leave a coherent old tracked snapshot
         # in the index until the caller stages the migration; setup owns no index.
         if m['schema_version'] not in (1, 3, 4, 5) or not required_assets(m['files'], m['bundle_version']) <= m['files'].keys():
@@ -603,8 +617,14 @@ def effective_ignore_policy(root, names, proposed=None, ignored_shared=False, ig
             inspect(preview)
 
 
-def owned(name):
+def owned(name, bundle_version):
     relative(name)
+    # These modules first shipped in the current runtime. Never assume ownership
+    # of a consumer's similarly named tools in the retired layout.
+    if name in UNSUPPORTED_COORDINATION_PATHS:
+        return False
+    if name in COORDINATION_DOCS or name in COORDINATION_MODULES:
+        return tuple(map(int, bundle_version.split('.'))) >= (2, 2, 0)
     return (name.startswith(LEGACY_RUNTIME_PREFIX) or name.startswith(RUNTIME_PREFIX) or shared(name) or
             name in ('docs/workflow/contract.md', 'docs/workflow/README.md',
                      'docs/workflow/development.md', 'docs/workflow/operations.md',
@@ -641,7 +661,7 @@ def validate_manifest(root, m):
         if not re.fullmatch(r'[0-9a-f]{64}', str(m.get('gitignore_block_hash', ''))):
             raise Invalid('Invalid shared-dependency ignore hash')
     for name, h in m['files'].items():
-        if not owned(name) or not isinstance(h, str) or not re.fullmatch(r'[0-9a-f]{64}', h):
+        if not owned(name, m['bundle_version']) or not isinstance(h, str) or not re.fullmatch(r'[0-9a-f]{64}', h):
             raise Invalid('Unsafe manifest path/hash: ' + name)
         safe(root, name)
     if m['schema_version'] == 5 and runtime_prefix(m['files']) != RUNTIME_PREFIX:

@@ -140,3 +140,17 @@ assignment against a live target, narrows child grants and compares project
 review profiles with host capabilities. These pure checks cannot authenticate
 a caller, enforce exclusive access or write remote state. See the
 [adapter inputs](../templates/consumer/development.md#launch-and-review-policy).
+
+Bundle 2.2 adds three standard-library modules to the existing pinned runtime.
+The host supplies trusted observations and remains responsible for process and
+access control. No workflow service runs between invocations.
+
+| Module | Inputs and effect | Persistence |
+| --- | --- | --- |
+| [reconcile.py](workflow/reconciliation.md) | Compare live native Issues, intended targets and verified delivery through host readers. Preview and apply only authorized label deltas. | GitHub remains authoritative. |
+| [claims.py](workflow/claims.md) | Compare and update a single ref per canonical repository and Issue in a private Git store shared by linked worktrees. | Current generation or release marker under the Git common directory. |
+| [handoff.py](workflow/agent-handoff.md) | Admit typed events against authenticated routes and correlate receipts and technical challenges. | Bounded in-memory replay window. Consequential decisions go to Issues, PRs or specs. |
+
+Issue readiness is independent of the claim. A claim authorizes no new action.
+A message alone changes neither. Project configuration and provenance contain
+no workflow status, session registry, transport settings or new model defaults.

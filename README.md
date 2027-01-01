@@ -7,6 +7,15 @@ Read [the document index](docs/README.md), [contract](docs/workflow/contract.md)
 [approved scope](docs/v2/v2-feature-list.md) and [Issue links](docs/v2/issue-links.md).
 Ubuntu workstation use is the required first-release path; Cloud discovery is deferred.
 
+## Optional coordinated delivery
+
+For multiple sessions, start with the [role matrix](docs/workflow/contract.md#coordinated-delivery).
+Bundle 2.2 supports [manual reconciliation](docs/workflow/reconciliation.md),
+[exclusive claims on one registered host](docs/workflow/claims.md) and
+[transport-independent handoffs](docs/workflow/agent-handoff.md).
+Use Git 2.43 or newer for coordinated claims and source verification.
+Single-developer delivery keeps its existing defaults.
+
 ## Development
 
 Runtime: Python >=3.10 and Git. Installation mutations require Linux renameat2

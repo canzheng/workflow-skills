@@ -122,6 +122,36 @@ including the Ready PR transition. The existing native closure/reopen Action
 retains its bounded label projection. Readiness, execution, independent review,
 integration acceptance and merge each require their own evidence and authority.
 
+### Coordinated execution
+
+1. **Reconcile.** At startup, after upstream changes or when a notification
+   may have been missed, scan the authorized consumer scope. Follow
+   [dependency reconciliation](reconciliation.md) to preview each consumer
+   against every direct URL, readable reason and accepted delivery on the
+   intended target. Recheck current content even for a reachable merge.
+   Reopening, reverts and missing or contradictory evidence require a fresh
+   decision. Keep independent holds and deferred work. Flag active conflicts.
+   Only the coordinator applies authorized phase deltas after a live recheck
+   and verifies readback. Readiness never starts work.
+2. **Claim.** Before coordinated edits follow [exclusive claims](claims.md).
+   Support one trusted host and registered Git common directory on local
+   storage, including linked worktrees. Refuse uncertain ownership, separate
+   clones or independent hosts. Launch only the winning writer. A retry that
+   finds the existing assignment cannot launch it again. Revalidate the
+   generation before writes. Preserve dirty work and confirm all outstanding
+   writes and child processes have stopped before release or authorized
+   takeover. Silence or timeout is insufficient.
+3. **Exchange evidence.** Use [agent handoffs](agent-handoff.md) for questions,
+   drafts, blockers, PR and landing reports, challenges and receipts.
+   Authenticate participants independently, correlate replies, bound retries
+   and prevent duplicate effects. An ACK establishes receipt only. Neither
+   a message nor a successful session, review, PR or Issue closure alone
+   proves delivery. Confirm consequential outcomes in GitHub and specs in Git.
+
+On restart recover assignments from live sessions, claims, Git and GitHub.
+Reconcile unknown effects before retry. Pause affected work if the host cannot
+reconstruct ownership, grants or the status of an outstanding write.
+
 ### Optional technical challenge
 
 Ordinary work and resolved risks continue without escalation. For a consequential

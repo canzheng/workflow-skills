@@ -36,3 +36,9 @@ reachable through the recorded baseline in Git, not copied into the source head.
 - [Ubuntu workstation session evidence](validation/ubuntu-workstation-session.md): actual initial discovery/use, index proof, backlog reconciliation and reviewed runtime repair.
 
 - [Wider local boundary review](validation/wider-boundary-review.md): reproduced malformed native-input/URL defects, shared preflight repairs and retained concurrency controls.
+
+## Coordinated delivery
+
+- [Manual dependency reconciliation](workflow/reconciliation.md) covers evidence, preview and partial writes.
+- [Exclusive Issue claims](workflow/claims.md) covers host registration, ownership, takeover and restart.
+- [Agent handoffs](workflow/agent-handoff.md) covers event types, acknowledgements, advisory review and replay.

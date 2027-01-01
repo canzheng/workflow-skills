@@ -4,6 +4,7 @@
 Explicit repository adoption and exact-pin skill dependencies with bounded optional global installation.
 
 ## Requirements
+
 ### Requirement: Explicit repository routing
 Repositories using v2 SHALL select it explicitly through config and AGENTS guidance;
 historical planning directories SHALL NOT select obsolete execution wrappers.
@@ -141,7 +142,6 @@ source authoring from installed consumers and authentication from unprobed write
 - **AND** genuinely absent optional roots are distinct from cycles or dangling components
 - **THEN** doctor reports a per-root discovery warning and continues other catalogs and tool diagnostics
 - **AND** inaccessible roots and symlinks, repository bytes and index remain unchanged
-
 
 #### Scenario: Unsupported discovery file cannot block diagnostics
 - **WHEN** a catalog entry is a FIFO, directory or symlink, or its parent is substituted
@@ -298,13 +298,11 @@ skills SHALL remain tracked. Required Ubuntu discovery/use SHALL be tested separ
 - **THEN** verification rejects the incomplete commit candidate while preserving working files and raw index
 - **AND** pre-existing human policy alone does not turn entirely unstaged adoption into a completed commit
 
-
 #### Scenario: Indexed dependency ancestor is a file
 - **WHEN** a staged snapshot contains a file or gitlink at an ancestor of a managed dependency destination
 - **THEN** check, doctor and bootstrap reject the candidate even when working directories remain intact
 - **AND** they preserve dependency bytes, project files and the raw index
 - **AND** an explicitly staged coherent migration remains valid without requiring the old HEAD to be merged
-
 
 #### Scenario: Schema-five layout and consumer provenance win
 - **WHEN** ignored setup is requested from a legacy runtime-layout bundle or schema-five provenance names that old layout
@@ -397,3 +395,15 @@ that move only such entries to a dated backup.
 #### Scenario: Third-party skill with a v1 name
 - **WHEN** a skill named like a v1 skill has no v1 content
 - **THEN** no warning is reported and the documented cleanup leaves it in place
+
+### Requirement: Pinned coordination assets
+From bundle 2.2 the managed inventory SHALL require the reconciliation, claim
+and handoff guides and runtime modules. Existing 2.0 and 2.1 pins SHALL remain
+verifiable without these assets. An explicit update SHALL preserve project
+configuration, instructions outside managed blocks and host selection.
+
+#### Scenario: Upgrade or incomplete installation
+- **WHEN** a previous consumer adopts a new exact pin
+- **THEN** setup includes the new assets and reports user-owned collisions before writing
+- **AND** a missing required inventory entry cannot pass verification
+- **AND** a clean clone can materialize missing ignored modules from the selected pin

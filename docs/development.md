@@ -137,3 +137,11 @@ the pre-coordination source commit `4b89693ec5493e02a6c319add6edbdfb904eddb0`
 in the full history. It exercises the committed candidate, so rerun after
 committing managed changes. See the
 [consumer launch guide](../templates/consumer/development.md#launch-and-review-policy).
+
+Bundle 2.2 coordination tests require Git 2.43 or newer for
+[`show-ref --exists`](https://git-scm.com/docs/git-show-ref/2.43.0).
+Use `python3 -m unittest discover -s tests/v2 -p test_claims.py` for real
+process contention in linked worktrees. Repeat with `test_reconcile.py`,
+`test_agent_handoff.py`, `test_coordination_bundle.py` and
+`test_coordinated_delivery.py` for native adapter fixtures, replay, provenance
+and an installed consumer. No GitHub write or agent service is needed.
