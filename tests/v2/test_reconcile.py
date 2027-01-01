@@ -176,6 +176,72 @@ class ReconciliationTests(unittest.TestCase):
                 native.issues[FIRST] = replace(native.issues[FIRST], body=body)
                 self.assertFalse(native.preview(FIRST)[0].add)
 
+    def test_ambiguous_dependencies_hold_active_and_unstarted_consumers(self):
+        native = self.native
+        invalid = (
+            '<!-- workflow-requires: [] -->\n## Dependencies\n'
+            f'#31 requires approval\n- {SECOND} other requirement',
+            '<!-- workflow-requires: [] -->\n## Dependencies ##\n'
+            f'<{SECOND}> supplies the API',
+            f'<!-- workflow-requires: ["{PRODUCER}"] -->\n## Dependencies\n'
+            f'[{SECOND}]({PRODUCER}) needs API',
+            f'<!-- workflow-requires: ["{PRODUCER}"] -->\n## Dependencies\n'
+            f'<{PRODUCER}> requires support from #32',
+            '```markdown\n<!-- workflow-requires: [] -->\n```',
+            '~~~markdown\n<!-- workflow-requires: [] -->\n',
+        )
+        for body in invalid:
+            with self.subTest(body=body):
+                native.issues[FIRST] = replace(record(FIRST), body=body)
+                native.issues[THIRD] = replace(record(THIRD, labels=('wf:review',)), body=body)
+                first, active = native.apply(FIRST, THIRD)
+                self.assertEqual(first.outcome, 'no edit')
+                self.assertTrue(first.proposal.reasons)
+                self.assertTrue(active.proposal.active_review)
+        self.assertFalse(native.edits)
+
+    def test_crlf_and_markdown_heading_with_closing_hashes(self):
+        native = self.native
+        body = (f'<!-- workflow-requires: ["{PRODUCER}"] -->\r\n## Dependencies ##\r\n'
+                f'- [Issue #31]({PRODUCER}) — stable API.\r\n')
+        native.issues[FIRST] = replace(record(FIRST), body=body)
+        proposal = native.preview(FIRST)[0]
+        self.assertEqual(proposal.add, {'wf:ready'})
+        self.assertIn(MERGE, proposal.reasons[0])
+        native.delivery = replace(native.delivery, merge_revision='d' * 40)
+        self.assertIn('proposal changed', native.apply(FIRST, approved=(proposal,))[0].outcome)
+        self.assertFalse(native.edits)
+
+    def test_pathological_marker_does_not_abort_other_consumers(self):
+        native = self.native
+        for value in ('[' + '9' * 4600 + ']', '[' * 20000 + ']' * 20000,
+                      json.dumps([f'{PRODUCER}{"9" * 4600}']),
+                      json.dumps(['https://github.com/other/../issues/31'])):
+            with self.subTest(length=len(value)):
+                native.issues[FIRST] = replace(record(FIRST),
+                    body=f'<!-- workflow-requires: {value} -->')
+                native.issues[THIRD] = record(THIRD, (PRODUCER,))
+                held, healthy = native.apply(FIRST, THIRD)
+                self.assertEqual(held.outcome, 'no edit')
+                self.assertTrue(held.proposal.reasons)
+                self.assertEqual(healthy.outcome, 'applied')
+        self.assertTrue(all(url == THIRD for url, _, _ in native.edits))
+
+    def test_invalid_repository_and_zero_revisions_hold(self):
+        native = self.native
+        target = native.target
+        for value in (replace(target, repository='other/.'), replace(target, repository='other/..'),
+                      replace(target, revision='0' * 40)):
+            native.target = value
+            proposal = native.preview(FIRST)[0]
+            self.assertIn('invalid intended target', proposal.reasons[0])
+            self.assertFalse(proposal.add)
+        native.target = target
+        native.delivery = replace(native.delivery, merge_revision='0' * 40)
+        proposal = native.preview(FIRST)[0]
+        self.assertIn('missing an exact merge revision', proposal.reasons[0])
+        self.assertFalse(proposal.add)
+
     def test_native_state_and_pr_target_are_independent_checks(self):
         native = self.native
         issue = native.issues[PRODUCER]

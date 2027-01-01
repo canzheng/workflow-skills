@@ -7,12 +7,15 @@ from graphlib import CycleError, TopologicalSorter
 from core import Invalid, MODIFIERS, PHASES, TERMINAL_LABELS
 from records import Assignment, issue_findings, permits
 
-_REPOSITORY = r'[A-Za-z0-9-]+/[A-Za-z0-9_.-]+'
-_ISSUE = rf'https://github\.com/({_REPOSITORY})/issues/([1-9][0-9]*)'
-_PR = rf'https://github\.com/({_REPOSITORY})/pull/([1-9][0-9]*)'
+_REPOSITORY = r'[A-Za-z0-9-]+/(?!\.\.?(?:/|$))[A-Za-z0-9_.-]+'
+_ISSUE = rf'https://github\.com/({_REPOSITORY})/issues/([1-9][0-9]{{0,9}})'
+_PR = rf'https://github\.com/({_REPOSITORY})/pull/([1-9][0-9]{{0,9}})'
 _READABLE = re.compile(r'^Direct prerequisites\s*(?:[:—–-])\s*(.*)$', re.I)
-_LINK = re.compile(r'(?:\[[^\]\n]+\]\((?P<markdown>' + _ISSUE + r')\)'
+_LINK = re.compile(r'(?:\[(?P<label>[^\]\n]+)\]\((?P<markdown>' + _ISSUE + r')\)'
                    r'|<(?P<autolink>' + _ISSUE + r')>|(?P<bare>' + _ISSUE + r')(?=$|[\s,;]))')
+_REFERENCE = re.compile(r'https?://\S+/issues/|#[0-9]+', re.I)
+_HEADING = re.compile(r'^#{1,6}[ \t]+(.*?)(?:[ \t]+#+)?$')
+_FENCE = re.compile(r'^ {0,3}(`{3,}|~{3,})(.*)$')
 _WORKFLOW_LABELS = PHASES | MODIFIERS | TERMINAL_LABELS
 
 
@@ -90,16 +93,54 @@ def _issue_url(value):
 
 
 def _revision(value):
-    return isinstance(value, str) and re.fullmatch(r'[0-9a-f]{40}', value) is not None
+    return isinstance(value, str) and value != '0' * 40 and re.fullmatch(r'[0-9a-f]{40}', value) is not None
+
+
+def _without_fences(body):
+    lines = []
+    fence = None
+    for line in body.splitlines():
+        match = _FENCE.match(line)
+        if fence:
+            if (match and match[1][0] == fence[0] and len(match[1]) >= len(fence)
+                    and not match[2].strip()):
+                fence = None
+        elif match:
+            fence = match[1]
+        else:
+            lines.append(line)
+    return '\n'.join(lines)
+
+
+def _readable_requirement(line, link):
+    url = _issue_url(link['markdown'] or link['autolink'] or link['bare'])
+    reason = line[link.end():].strip(' \t-–—:.')
+    if not reason or not any(char.isalnum() for char in reason):
+        raise Invalid('Readable prerequisite link must include its reason')
+    if _REFERENCE.search(line[:link.start()]) or _REFERENCE.search(reason):
+        raise Invalid('Readable prerequisite contains an extra Issue reference')
+    label = (link['label'] or '').strip()
+    if _REFERENCE.search(label):
+        if re.fullmatch(_ISSUE, label, re.ASCII):
+            consistent = _issue_url(label) == url
+        else:
+            number = url.rsplit('/', 1)[1]
+            consistent = re.fullmatch(rf'(?:Issue[ \t]+)?#{number}', label, re.I) is not None
+        if not consistent:
+            raise Invalid('Readable link text contradicts its prerequisite URL')
+    return url
 
 
 def _requires(body):
-    markers = re.findall(r'(?m)^\s*<!-- workflow-requires: ([^\r\n]*?) -->[ \t]*$', body)
-    if len(markers) != 1 or body.count('<!-- workflow-requires') != 1:
+    active = _without_fences(body)
+    comments = re.finditer(r'^ {0,3}<!-- workflow-requires: ([^\r\n]*?) -->[ \t]*$|<!--.*?-->',
+                           active, re.M | re.S)
+    markers = [comment[1] for comment in comments if comment[1] is not None]
+    if len(markers) != 1 or active.count('<!-- workflow-requires') != 1:
         raise Invalid('Missing, malformed or duplicate workflow-requires marker')
     try:
         values = json.loads(markers[0])
-    except json.JSONDecodeError:
+    except (ValueError, RecursionError):
         raise Invalid('Malformed workflow-requires JSON') from None
     if type(values) is not list:
         raise Invalid('workflow-requires must be a JSON array of Issue URLs')
@@ -107,16 +148,15 @@ def _requires(body):
     if len(set(declared)) != len(declared):
         raise Invalid('Duplicate Issue URLs in workflow-requires')
 
-    # Ignore comments and fenced examples when checking the human-readable declaration.
-    visible = re.sub(r'(?ms)^ {0,3}(`{3,}|~{3,}).*?^ {0,3}\1[ \t]*$', '', body)
-    visible = re.sub(r'<!--.*?-->', '', visible, flags=re.S)
+    visible = re.sub(r'<!--.*?-->', '', active, flags=re.S)
     readable = []
     section = False
     independent = False
     for line in visible.splitlines():
         line = line.strip()
-        if line.startswith('#'):
-            section = line.lstrip('#').strip().lower() in ('dependencies', 'direct prerequisites')
+        heading = _HEADING.fullmatch(line)
+        if heading:
+            section = heading[1].casefold() in ('dependencies', 'direct prerequisites')
             continue
         header = _READABLE.match(line)
         if header:
@@ -129,17 +169,12 @@ def _requires(body):
             continue
         links = tuple(_LINK.finditer(line))
         if not links:
-            if (header and line or line.startswith(('- ', '* '))
-                    or re.search(r'https?://\S+/issues/|(?<!\w)#[0-9]+', line)):
+            if header and line or line.startswith(('- ', '* ')) or _REFERENCE.search(line):
                 raise Invalid('Readable prerequisite must use an exact GitHub Issue URL')
             continue
         if len(links) != 1:
             raise Invalid('Write one readable prerequisite and reason per line')
-        link = links[0]
-        reason = line[link.end():].strip(' \t-–—:.')
-        if not reason or not any(char.isalnum() for char in reason):
-            raise Invalid('Readable prerequisite link must include its reason')
-        readable.append(_issue_url(link['markdown'] or link['autolink'] or link['bare']))
+        readable.append(_readable_requirement(line, links[0]))
     if sorted(declared) != sorted(readable) or (independent and readable):
         raise Invalid('Readable prerequisites contradict workflow-requires')
     return declared
@@ -227,7 +262,8 @@ def _dependency(consumer, prerequisite, url, read_target, read_delivery):
         return False, f'{url}: retained content failed verification on {suffix} (possible revert)'
     if not evidence.acceptance_verified:
         return False, f'{url}: acceptance is unverified on {suffix}'
-    return True, f'{url}: accepted delivery via {evidence.pr} verified on {suffix}'
+    return True, (f'{url}: accepted delivery via {evidence.pr} at merge '
+                  f'{evidence.merge_revision} verified on {suffix}')
 
 
 def _workflow_snapshot(issue):
