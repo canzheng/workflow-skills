@@ -65,21 +65,30 @@ after restart. If the operational store is missing, stop coordinated dispatch
 until the operator reconciles authority and writer state. Do not re-provision on
 that path.
 
-For a first claim, after the coordinator explicitly dispatches the current lead
-assignment, the host calls `claims.acquire(lead_session)`. For a new claim after
+The coordinator first authorizes claim acquisition and held startup for a
+specific lead. Reserve its unique session identity and register the proposed
+binding without sending actionable work. For a first claim, the host calls
+`claims.acquire(lead_session)`. For a new claim after
 a release, the coordinator reads the exact released generation with
 `claims.inspect(coordinator_session)` and the host supplies it as
-`expected=released_generation`. Launch only on a successful acquisition with
-`changed=True`. A replay returns the existing claim generation with
-`changed=False`. The host may reattach to a confirmed existing process. If a
-crash leaves launch status uncertain, reconcile the process state before taking
-any action. There is no lease expiry.
+`expected=released_generation`. Only a successful acquisition with
+`changed=True` permits starting the held lead once. Bind the assignment to
+that generation and complete the pre-start checks before startup. Dispatch
+work only after [execution preflight](contract.md#execution-preflight)
+verifies the running session and its communication path. If the check fails,
+keep the assignment on hold and preserve the claim.
+
+A replay returns the existing claim generation with `changed=False`. Never
+launch a second session. Reconcile uncertain process and delivery state.
+Repeat preflight before reattaching to the confirmed original session without
+resending work. There is no lease expiry.
 
 Call `claims.require_writer(lead_session, generation)` to revalidate an already
-launched writer. For a worker, the host supplies an explicit scoped subtask,
+launched writer. For a worker, the host records an explicit scoped subtask,
 limits its use to the approved files/actions, and registers the current
 `records.delegate` assignment. Verify it using
 `claims.require_worker(lead_session, worker_session, generation, grants=subtask_grants)`.
+Apply the same held startup and preflight before sending the subtask.
 A worker cannot acquire a separate writer. After an authorized revision change,
 update the live assignment and call `claims.refresh(lead_session, generation)`.
 Use the returned generation for subsequent checks. Refresh does not grant
@@ -93,8 +102,10 @@ where the prior session cannot release. Confirm the old session and all
 children have stopped and its dirty work is preserved, bound to that exact
 generation. Call
 `claims.transfer(coordinator_session, incoming_lead_session, generation, stopped=True, preserved=True)`.
-If it succeeds with `changed=True`, launch the incoming lead once. An elapsed
-timeout, unresponsive session or revoked grant gives no evidence that processes
+On `changed=True`, bind the new generation, complete the pre-start checks
+and start the incoming lead once without work. Repeat the running session
+preflight before dispatch. An elapsed timeout, unresponsive session or
+revoked grant gives no evidence that processes
 have stopped. If stop or preservation is uncertain, hold the affected dispatch.
 None of these operations switches branches, resets an index, removes untracked
 files or cleans a worktree.
